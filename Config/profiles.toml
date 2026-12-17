@@ -57,7 +57,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-tplink-tl-7dr7299-comb",
   "u-boot-mt7988_tplink_tl-7dr7299-v1",
 ]
-features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 [profiles.7dr7299-mt76.kernel_config]
@@ -80,7 +80,7 @@ config = "Config/devices/TPLINK-7DR7299-MTK.config"
 baseline_ignore = ["kmod-mt7992-firmware", "kmod-crypto-hw-safexcel", "trusted-firmware-a-mt7988-ram-comb"]
 # 上游默认 wpad 与闭源 MTK 无线栈冲突，由厂商无线组件接管。
 remove = ["wpad-openssl"]
-features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 patches = [
   "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-context.patch",
@@ -102,7 +102,7 @@ display_name = "Xiaomi BE6500"
 hostname = "XIAOMI-BE6500"
 source = "viking"
 config = "Config/devices/XIAOMI-BE6500.config"
-features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms"]
 
 # 腾达 BE12 Pro
 [profiles.tenda-be12-pro]
@@ -121,7 +121,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-ram-ddr3",
   "trusted-firmware-a-mt7988-ram-ddr4",
 ]
-features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms"]
 
 # S20P 开源版
 [profiles.s20p-mt76]
@@ -141,7 +141,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-ram-ddr3",
   "trusted-firmware-a-mt7988-ram-ddr4",
 ]
-features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 # 京东云无线宝赵云
@@ -154,7 +154,7 @@ display_name = "JDCloud RE-CS-06"
 hostname = "JDCLOUD-RE-CS-06"
 source = "viking"
 config = "Config/devices/JDCLOUD-RE-CS-06.config"
-features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 patches = ["Scripts/Patches/jdcloud-re-cs-06-emmc-mac-nvmem.patch"]
 
@@ -166,7 +166,7 @@ source = "viking"
 config = "Config/devices/X86.config"
 # 上游 x86 target 误声明了仅支持 ARM 的 cpufreq 默认项。
 baseline_ignore = ["cpufreq"]
-features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 [profiles.x86-64.kernel_config]
@@ -197,7 +197,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-ram-ddr3",
   "trusted-firmware-a-mt7988-ram-ddr4",
 ]
-features = ["zh-cn", "autocore", "maofan", "ccache", "ui", "upnp", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 # Youhua PT1500-H01 2.5G（保留上游板级默认配置）
@@ -209,7 +209,7 @@ hostname = "YOUHUA-PT1500-H01"
 source = "rtl9617c"
 config = "Config/devices/YOUHUA-PT1500-H01.config"
 # 代理栈：PassWall（sing-box）· daed / honk · EasyTier · AdGuard Home
-features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "upnp", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 rust_targets = ["aarch64-unknown-linux-musl"]
 # 设备默认提供底层包；管理页是本项目明确要求的补充，不假设 feed 全部默认启用。
@@ -233,5 +233,5 @@ compression_patches = { lzma = "Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch
 patches = ["Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
 # 代理栈：PassWall（sing-box）· daed / honk · EasyTier · AdGuard Home
 # Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
-features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "proxy", "bpf", "tunnel"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]

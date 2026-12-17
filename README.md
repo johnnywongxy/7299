@@ -25,6 +25,8 @@
 
 `✅` 集成 · `—` 未集成。PassWall 机型统一启用 sing-box、GeoView 和 Nftables 透明代理，不含 Xray。
 
+全部机型启用 UPnP（开机自启）和 KMS（Vlmcsd，默认关闭，在「服务 → Vlmcsd KMS Server」里开启）。
+
 ## 默认
 
 - 管理：`192.168.123.1` · `root` / 空密码
