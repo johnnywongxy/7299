@@ -86,6 +86,7 @@ patches = [
   "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-context.patch",
   "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-9998-context.patch",
   "Scripts/Patches/mt-wifi7-ac-num.patch",
+  "Scripts/Patches/padavan-7dr7299-dnsmasq-2.93.patch",
 ]
 
 [profiles.7dr7299-mtk.kernel_config]

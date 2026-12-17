@@ -27,6 +27,8 @@
 
 全部机型启用 UPnP（开机自启）和 KMS（Vlmcsd，默认关闭，在「服务 → Vlmcsd KMS Server」里开启）。
 
+全部机型的 dnsmasq 为 2.93。TL-7DR7299 · MTK 的源码仍停在 2.91，构建时用 `Scripts/Patches/padavan-7dr7299-dnsmasq-2.93.patch` 换成 OpenWrt `openwrt-25.12` 分支的配方（含该分支在 2.93 之后的全部修复补丁）。
+
 ## 默认
 
 - 管理：`192.168.123.1` · `root` / 空密码
