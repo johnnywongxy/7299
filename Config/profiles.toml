@@ -36,6 +36,14 @@ branch = "mt798x-mt799x-6.6-mtwifi"
 vendor_wireless = true
 wireless_defaults = "mtwifi-shell"
 
+[sources.padavan-ax6000]
+adaptations = ["rust-host", "ustream-ssl", "luci-version"]
+repository = "https://github.com/padavanonly/immortalwrt-mt798x-6.6.git"
+branch = "openwrt-24.10-6.6"
+# Redmi AX6000 MTK 使用 shell 版厂商无线默认值
+vendor_wireless = true
+wireless_defaults = "mtwifi-shell"
+
 # 7DR7299 开源版
 [profiles.7dr7299-mt76]
 release_warning = "仅适用于 TP-Link TL-7DR7299 v1。MT76 / MTK 的引导器及分区布局需分别核对，不保证直接互刷。sysupgrade.itb 用于匹配布局的 OpenWrt 升级；recovery.itb 为恢复镜像，不是原厂首次刷入包；不发布引导器。"
@@ -242,3 +250,31 @@ patches = ["Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
 # Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
 features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
+
+# 小米 Redmi AX6000 闭源版（512MB SPI-NAND）
+[profiles.xiaomi-redmi-ax6000-mtk]
+release_warning = "仅适用于更换 512MB SPI-NAND 并刷入 512M 版 BL2 / U-Boot 的 Xiaomi Redmi AX6000（U-Boot 布局）。分区表沿用 lgs2007m/Redmi-AX6000-SPI-NAND-512MB 的方案（ubi 位于 0x600000，490MB），不适用于原厂 128MB 或原厂布局的机器。initramfs-factory.ubi 用于 U-Boot 下首次刷入，随后用 sysupgrade.bin 升级；不要把 sysupgrade 当作原厂首次刷入包。闭源版不集成 Mesh / usteer；HNAT / WARP 与透明代理需验证兼容性。"
+display_name = "Xiaomi Redmi AX6000 · MTK"
+hostname = "REDMI-AX6000-MTK"
+source = "padavan-ax6000"
+config = "Config/devices/XIAOMI-REDMI-AX6000-MTK.config"
+# 上游机型定义保留了 mt76 驱动和固件，但此源码没有对应配方；闭源驱动固件由 kmod-mt_wifi 提供。
+baseline_ignore = ["kmod-mt7915e", "kmod-mt7986-firmware", "mt7986-wo-firmware"]
+# 闭源驱动内置 WPA / WPA3 / OWE / WPS，不使用 hostapd；上游机型默认的 wpad 在这里用不上，按 7DR7299 MTK 的做法移除。
+remove = ["wpad-openssl"]
+features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
+# 分区改为 512MB SPI-NAND 布局；源码 dnsmasq 停在 2.90，换成 2.93 配方。
+patches = [
+  "Scripts/Patches/padavan-ax6000-512m-nand-dts.patch",
+  "Scripts/Patches/padavan-ax6000-dnsmasq-2.93.patch",
+]
+
+# 与 7DR7299 MTK 相同，在子目标配置里显式固定 BPF 相关内核符号。generic config-6.6 已启用 BPF_SYSCALL / BPF_JIT，这里只是防止上游子目标配置将它们关闭。
+[profiles.xiaomi-redmi-ax6000-mtk.kernel_config]
+path = "target/linux/mediatek/filogic/config-6.6"
+
+[profiles.xiaomi-redmi-ax6000-mtk.kernel_config.options]
+BPF_SYSCALL = "y"
+BPF_JIT = "y"
+NET_SCH_BPF = "y"

@@ -22,12 +22,13 @@
 | JDCloud RE-CS-06<br><sub>[VIKINGYFY/owrt][viking]</sub> | IPQ5322 · QCA8386 · QCN9274 ath12k 开源无线 · PPE · eMMC · LZMA / FIT | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Youhua PT1500-H01<br><sub>[crysister/rtl9617c][rtl]</sub> | RTL9617C · 10G PON · 1×2.5G + 3×GE · ONU / PE 管理 · 无 Wi-Fi / FXS | ✅ | ✅ | ✅ | ✅ | — |
 | ZTE ZXHN G7615 v1<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6（当前禁用）· LZMA / FIT | ✅ | ✅ | ✅ | ✅ | — |
+| Xiaomi Redmi AX6000 · MTK<br><sub>[padavanonly/24.10-6.6][padavan-2410]</sub> | MT7986A · MT7976 Wi-Fi 6（AX6000）· 512MB SPI-NAND · U-Boot 布局 · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | — |
 
 `✅` 集成 · `—` 未集成。PassWall 机型统一启用 sing-box、GeoView 和 Nftables 透明代理，不含 Xray。
 
 全部机型启用 UPnP（开机自启）和 KMS（Vlmcsd，默认关闭，在「服务 → Vlmcsd KMS Server」里开启）。
 
-全部机型的 dnsmasq 为 2.93。TL-7DR7299 · MTK 的源码仍停在 2.91，构建时用 `Scripts/Patches/padavan-7dr7299-dnsmasq-2.93.patch` 换成 OpenWrt `openwrt-25.12` 分支的配方（含该分支在 2.93 之后的全部修复补丁）。
+全部机型的 dnsmasq 为 2.93。TL-7DR7299 · MTK 的源码仍停在 2.91，构建时用 `Scripts/Patches/padavan-7dr7299-dnsmasq-2.93.patch` 换成 OpenWrt `openwrt-25.12` 分支的配方（含该分支在 2.93 之后的全部修复补丁）。Xiaomi Redmi AX6000 · MTK 的源码停在 2.90，同理用 `Scripts/Patches/padavan-ax6000-dnsmasq-2.93.patch` 换成同一份配方。
 
 ## 默认
 
@@ -73,10 +74,12 @@ python3 Scripts/build.py plan --profile x86-64 --force
 - MT76 / MTK 两版不保证互刷，S20P 同理；H01 与 H10 不可混刷。
 - G7615 仅适用于 v1；上游当前以 TTL/TFTP 内存引导验证为主，持久化前请核对 CU / CT 分区方案。
 - 赵云使用 LZMA / FIT 内核，保留上游 7 MiB 内核区与 eMMC 布局，刷前确认引导器兼容。
+- Xiaomi Redmi AX6000 · MTK 仅适用于改装 512MB SPI-NAND 并使用 512M 版 BL2 / U-Boot（U-Boot 布局）的机器：分区沿用 [lgs2007m/Redmi-AX6000-SPI-NAND-512MB](https://github.com/lgs2007m/Redmi-AX6000-SPI-NAND-512MB) 的方案（ubi 490MB，SPI-NAND 52MHz），原厂 128MB 或原厂布局的机器不要刷。
 - `recovery.itb` 是恢复镜像，不是原厂首次刷入包；首次登录请修改默认密码。
 
 [viking]: https://github.com/VIKINGYFY/immortalwrt/tree/owrt
 [padavan]: https://github.com/padavanonly/immortalwrt-mt798x-6.6/tree/mt798x-mt799x-6.6-mtwifi
+[padavan-2410]: https://github.com/padavanonly/immortalwrt-mt798x-6.6/tree/openwrt-24.10-6.6
 [chasey]: https://github.com/chasey-dev/immortalwrt-mt798x-rebase/tree/25.12
 [rtl]: https://github.com/crysister/rtl9617c-immortalwrt/tree/master
 [zwrt]: https://github.com/fxfall/ZWRT/tree/next
