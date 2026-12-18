@@ -1,5 +1,4 @@
 import concurrent.futures
-import json
 import os
 from pathlib import Path
 import re
@@ -80,27 +79,6 @@ def parse_feeds(content):
     if len({f["name"] for f in result}) != len(result):
         raise ValueError("Duplicate feed names")
     return result
-
-
-def latest_xray_release():
-    releases = json.loads(request("https://api.github.com/repos/XTLS/Xray-core/releases?per_page=100"))
-    release = max((r for r in releases if not r["draft"] and r.get("published_at")),
-                  key=lambda r: (r["published_at"], r["id"]), default=None)
-    if release is None:
-        raise ValueError("No published Xray release found")
-    return release
-
-
-def xray_lock(arch, release=None):
-    asset_name = {'x86_64': 'Xray-linux-64.zip', 'aarch64': 'Xray-linux-arm64-v8a.zip'}[arch]
-    release = latest_xray_release() if release is None else release
-    asset = next((a for a in release["assets"] if a["name"] == asset_name and a["state"] == "uploaded"), None)
-    if not asset or not re.fullmatch(r"sha256:[0-9a-f]{64}", asset.get("digest") or ""):
-        raise ValueError("Latest Xray asset is absent or has no SHA256; refusing an older/unchecked binary")
-    tag = release["tag_name"]
-    if not re.fullmatch(r"[A-Za-z0-9._+-]+", tag):
-        raise ValueError("Invalid Xray tag")
-    return dict(tag=tag, version=tag.removeprefix("v"), asset=asset_name, asset_id=asset["id"], sha256=asset["digest"][7:])
 
 
 def checkout(repo, commit, dest):

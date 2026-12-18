@@ -2,7 +2,7 @@
 import argparse
 import subprocess
 
-from .artifacts import collect
+from .artifacts import collect, validate_requirements
 from .cache import cache_plan, cache_refresh
 from .common import ROOT, read_lock, read_toml
 from .fingerprints import ci_hash
@@ -18,6 +18,7 @@ def check(args):
     defaults = read_toml(ROOT / 'Config/firmware-defaults.toml')
     read_toml(ROOT / 'Config/build-settings.toml')
     features = {p.stem for p in (ROOT / 'Config/features').glob('*.config')}
+    validate_requirements(read_toml(ROOT / 'Config/manifest-requirements.toml'), features)
     for script in defaults.get('uci_scripts', []):
         if not (ROOT / 'Scripts/uci-defaults' / script).is_file():
             raise ValueError('Missing uci-defaults script: ' + script)
@@ -34,8 +35,10 @@ def check(args):
             raise ValueError('Unknown plugin feature: ' + name)
         if not package.get('profiles') and not feature:
             raise ValueError('Missing plugin selector: ' + name)
-        if unknown or package['mode'] not in ('whole', 'nested', 'resources', 'golang-toolchain'):
+        if unknown or package['mode'] not in ('whole', 'nested', 'overlay'):
             raise ValueError('Invalid plugin configuration: ' + name)
+        if package['mode'] == 'overlay' and (not package.get('directories') or not package.get('packages')):
+            raise ValueError('Feed overlay needs directories and packages: ' + name)
         linux66_unknown = set(package.get('linux66', {}).get('profiles', [])) - specs['profiles'].keys()
         if linux66_unknown:
             raise ValueError('Invalid linux66 profile in plugin: ' + name)

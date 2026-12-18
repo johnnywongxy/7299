@@ -38,8 +38,6 @@ def firmware_fingerprint(lock, shared_inputs):
                       'Scripts/Patches/ustream-ssl-partial-write-modern.patch'])
     if lock["defaults"].get("network_tuning"):
         paths.append("Scripts/Files/network-tuning.conf")
-    if "xray_arch" in lock:
-        paths.append("Scripts/Makefiles/xray-core-prebuilt.mk")
 
     inputs = {key: value for key, value in lock.items() if key != "ci_hash"}
     inputs["profile"] = {k: v for k, v in lock["profile"].items() if k != "release_warning"}

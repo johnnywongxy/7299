@@ -216,7 +216,6 @@ def apply_defaults(tree, values, vendor=False, wireless_defaults=None, wireless=
         # Set packaged defaults, not restored UCI state. The init scripts respect
         # these switches, so a kept-config sysupgrade must not disable services.
         for relative, options in (
-            ("package/daed/files/daed.config", ("enabled",)),
             ("package/honk/files/honk.config", ("enabled",)),
         ):
             path = tree / relative

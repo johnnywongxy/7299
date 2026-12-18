@@ -10,18 +10,18 @@
 
 ## 机型
 
-| 机型 | 特性 | PassWall | daed | honk | EasyTier | AdGuard Home | usteer |
-| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| x86-64<br><sub>[VIKINGYFY/owrt][viking]</sub> | x86-64 · BIOS / UEFI · VMDK · 无 Wi-Fi | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| TL-7DR7299 · MT76<br><sub>[VIKINGYFY/owrt][viking]</sub> | MT7988A · MT7992 Wi-Fi 7（BE7200）· 10G SFP+ · 开源无线 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| TL-7DR7299 · MTK<br><sub>[padavanonly/6.6][padavan]</sub> | MT7988A · MT7992 Wi-Fi 7（BE7200）· 10G SFP+ · 闭源无线 · HNAT / WARP · TurboACC / eQoS | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| Xiaomi BE6500<br><sub>[VIKINGYFY/owrt][viking]</sub> | IPQ5312 · QCA8386 · QCN9274 ath12k 开源无线 · PPE | — | — | — | — | — | ✅ |
-| Tenda BE12 Pro<br><sub>[VIKINGYFY/owrt][viking]</sub> | MT7987A · MT7992 Wi-Fi 7 · 开源无线 | — | — | — | — | — | ✅ |
-| S20P · MT76<br><sub>[VIKINGYFY/owrt][viking]</sub> | MT7986A · 开源无线 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| S20P · MTK<br><sub>[chasey-dev/25.12][chasey]</sub> | MT7986A · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| JDCloud RE-CS-06<br><sub>[VIKINGYFY/owrt][viking]</sub> | IPQ5322 · QCA8386 · QCN9274 ath12k 开源无线 · PPE · eMMC · LZMA / FIT | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Youhua PT1500-H01<br><sub>[crysister/rtl9617c][rtl]</sub> | RTL9617C · 10G PON · 1×2.5G + 3×GE · ONU / PE 管理 · 无 Wi-Fi / FXS | ✅ | ✅ | ✅ | ✅ | ✅ | — |
-| ZTE ZXHN G7615 v1<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6（当前禁用）· LZMA / FIT | ✅ | ✅ | ✅ | ✅ | ✅ | — |
+| 机型 | 特性 | PassWall | honk | EasyTier | AdGuard Home | usteer |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| x86-64<br><sub>[VIKINGYFY/owrt][viking]</sub> | x86-64 · BIOS / UEFI · VMDK · 无 Wi-Fi | ✅ | ✅ | ✅ | ✅ | — |
+| TL-7DR7299 · MT76<br><sub>[VIKINGYFY/owrt][viking]</sub> | MT7988A · MT7992 Wi-Fi 7（BE7200）· 10G SFP+ · 开源无线 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| TL-7DR7299 · MTK<br><sub>[padavanonly/6.6][padavan]</sub> | MT7988A · MT7992 Wi-Fi 7（BE7200）· 10G SFP+ · 闭源无线 · HNAT / WARP · TurboACC / eQoS | ✅ | ✅ | ✅ | ✅ | — |
+| Xiaomi BE6500<br><sub>[VIKINGYFY/owrt][viking]</sub> | IPQ5312 · QCA8386 · QCN9274 ath12k 开源无线 · PPE | — | — | — | — | ✅ |
+| Tenda BE12 Pro<br><sub>[VIKINGYFY/owrt][viking]</sub> | MT7987A · MT7992 Wi-Fi 7 · 开源无线 | — | — | — | — | ✅ |
+| S20P · MT76<br><sub>[VIKINGYFY/owrt][viking]</sub> | MT7986A · 开源无线 | ✅ | ✅ | ✅ | ✅ | ✅ |
+| S20P · MTK<br><sub>[chasey-dev/25.12][chasey]</sub> | MT7986A · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | — |
+| JDCloud RE-CS-06<br><sub>[VIKINGYFY/owrt][viking]</sub> | IPQ5322 · QCA8386 · QCN9274 ath12k 开源无线 · PPE · eMMC · LZMA / FIT | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Youhua PT1500-H01<br><sub>[crysister/rtl9617c][rtl]</sub> | RTL9617C · 10G PON · 1×2.5G + 3×GE · ONU / PE 管理 · 无 Wi-Fi / FXS | ✅ | ✅ | ✅ | ✅ | — |
+| ZTE ZXHN G7615 v1<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6（当前禁用）· LZMA / FIT | ✅ | ✅ | ✅ | ✅ | — |
 
 `✅` 集成 · `—` 未集成。PassWall 机型统一启用 sing-box、GeoView 和 Nftables 透明代理，不含 Xray。
 
@@ -31,8 +31,8 @@
 
 ## 默认
 
-- 管理：`192.168.123.1` · `root` / 空密码
-- 无线：`ImmortalWrt` / `12345678` · US · 5G 160MHz（设备支持时）
+- 管理：`192.168.5.254` · `root` / 空密码
+- 无线：`Merlin` / `1234567` · US · 5G 80MHz
 - 界面：MaoFan（备选 bootstrap）· 简体中文
 - 时区：Asia/Shanghai · 漫游：usteer · 802.11k/v/r（开源无线机型）
 
@@ -40,7 +40,7 @@
 
 - **手动构建**：Actions 选机型或 `all`；`validate_only=true` 只校验，不编译不发布
 - **自动构建**：每日 01:58 检查源码 / 插件 / 配置，有变化才构建；02:30 兜底清理
-- **发布**：除 `validate_only=true` 外，所有构建都会发布成功机型的 Release，每机型保留 1 个
+- **发布**：除 `validate_only=true` 外，所有构建都会发布成功机型的 Release，每机型保留 2 个
 - **缓存**：ccache + host / toolchain 按兼容组共享，hostpkg 按机型独立
 
 ## 配置
@@ -49,9 +49,10 @@
 | :--- | :--- |
 | `Config/profiles.toml` | 机型、源码、特性、包策略 |
 | `Config/devices/<机型>.config` | target / device 与差异配置 |
-| `Config/packages.toml` | 第三方插件候选源 |
+| `Config/packages.toml` | 第三方插件候选源、Go 工具链覆盖 |
 | `Config/firmware-defaults.toml` | 网络、主题、时区 |
 | `Config/build-settings.toml` | 并发、定时、保留周期 |
+| `Config/manifest-requirements.toml` | 发布前按包清单校验的承诺 |
 
 可选私有覆盖：`Config/PRIVATE.config`、`Scripts/PRIVATE.sh`，不入库。
 

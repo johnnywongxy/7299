@@ -1,0 +1,18 @@
+# README 写明的发布承诺，收集阶段按包清单校验；不满足则失败、不发布。
+# 每段支持 present（必须安装）、absent（必须不存在）、versions（包名 -> 版本正则，re.fullmatch）。
+
+[always]
+present = ["luci-app-upnp", "miniupnpd-nftables", "luci-app-vlmcsd", "vlmcsd"]
+
+[always.versions]
+"dnsmasq-full" = '^2\.93(-.*)?$'
+
+[features.tunnel]
+present = ["luci-app-passwall", "sing-box", "geoview", "easytier", "luci-app-easytier", "adguardhome"]
+absent = ["xray-core"]
+
+[features.proxy]
+present = ["honk", "luci-app-honk"]
+
+[features.roaming]
+present = ["usteer", "luci-app-usteer"]

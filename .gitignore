@@ -7,3 +7,5 @@ __pycache__/
 .DS_Store
 tests/
 code-review/
+Config/PRIVATE.config
+Scripts/PRIVATE.sh

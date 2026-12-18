@@ -25,7 +25,7 @@ network_tuning = true
 adaptations = ["rust-host", "ustream-ssl", "luci-version"]
 repository = "https://github.com/chasey-dev/immortalwrt-mt798x-rebase.git"
 branch = "25.12"
-# 厂商无线默认值和 daed / honk 服务处理
+# 厂商无线默认值和 honk 服务处理
 vendor_wireless = true
 
 [sources.padavan-7dr7299]
@@ -174,8 +174,10 @@ replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 path = "target/linux/x86/64/config-6.18"
 
 # 上游启用 ACPI_EC 后 ACPI_SBS 成为新的可见符号，显式关闭以免 syncconfig 交互提示。
+# NET_XGRESS 是 honk 的内核要求；上游 x86 默认未开，MTK 平台默认已开。
 [profiles.x86-64.kernel_config.options]
 ACPI_SBS = "n"
+NET_XGRESS = "y"
 
 # S20P 闭源版
 [profiles.s20p-mtk]
@@ -209,7 +211,7 @@ display_name = "Youhua PT1500-H01 2.5G"
 hostname = "YOUHUA-PT1500-H01"
 source = "rtl9617c"
 config = "Config/devices/YOUHUA-PT1500-H01.config"
-# 代理栈：PassWall（sing-box）· daed / honk · EasyTier · AdGuard Home
+# 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
 features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 rust_targets = ["aarch64-unknown-linux-musl"]
@@ -232,7 +234,7 @@ config = "Config/devices/ZTE-G7615.config"
 kernel_compression = "lzma"
 compression_patches = { lzma = "Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch", gzip = "" }
 patches = ["Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
-# 代理栈：PassWall（sing-box）· daed / honk · EasyTier · AdGuard Home
+# 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
 # Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
 features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]

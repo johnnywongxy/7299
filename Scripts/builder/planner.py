@@ -26,17 +26,12 @@ def unchanged_release(lock, body, resolved):
     if not isinstance(previous, dict) or not isinstance(previous.get('commits'), dict):
         return False
     commits = previous['commits']
-    if (commits.keys() - lock['packages'].keys() or previous.keys() - {'commits', 'xray'}
+    if (commits.keys() - lock['packages'].keys() or previous.keys() - {'commits'}
             or not all(isinstance(sha, str) and SHA.fullmatch(sha) for sha in commits.values())):
         return False
-    names = set(commits)
-    if 'xray' in previous:
-        if not lock.get('xray_arch'):
-            return False
-        names.add('@xray')
     # Release content supplies names only. Resolve URLs and refs from this checkout.
     try:
-        return previous == plugin_versions(lock, names, resolved)
+        return previous == plugin_versions(lock, set(commits), resolved)
     except (OSError, ValueError, subprocess.SubprocessError) as exc:
         print(f"Cannot compare plugins for {lock['profile_id']}; scheduling fresh preparation: {exc}")
         return False
@@ -135,13 +130,6 @@ def plan(args):
                 ref = (profile['baseline_repository'], profile.get('baseline_branch'), baseline_commit)
                 resolved = resolve_refs([ref], resolved)
                 lock['baseline_commit'] = resolved[ref]
-            if lock["config"].get("PACKAGE_xray-core") == "y" and profile.get('prebuilt_xray', False):
-                arch = profile.get('prebuilt_arch')
-                if not arch and (platform['target'], platform['subtarget']) == ('x86', '64'):
-                    arch = 'x86_64'
-                if arch not in ('x86_64', 'aarch64'):
-                    raise ValueError('Specify a supported prebuilt_arch for ' + profile_id)
-                lock['xray_arch'] = arch
             lock["firmware_fingerprint"] = firmware_fingerprint(lock, shared_inputs)
             lock["fingerprint"] = fingerprint(lock)
             releases = [r for r in known if re.fullmatch(re.escape(profile_id) + r'-r\d+-\d+', r['tag_name'])]

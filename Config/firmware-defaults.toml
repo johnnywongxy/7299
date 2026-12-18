@@ -7,7 +7,7 @@ lan_ip = "192.168.5.254"
 wifi_ssid = "Merlin"
 
 # 无线密码
-wifi_password = "0217758258"
+wifi_password = "1234567"
 
 # 无线加密
 wifi_encryption = "psk2"

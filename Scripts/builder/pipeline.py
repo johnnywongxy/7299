@@ -8,7 +8,7 @@ from .config import validate_config
 from .defaults import apply_defaults, customize_luci
 from .fingerprints import ci_hash
 from .patches import apply_kernel_config, apply_source_patches, apply_ustream_ssl_write_patch
-from .plugins import integrate
+from .plugins import apply_overlays, integrate
 
 
 def build_identity(lock):
@@ -40,9 +40,12 @@ def prepare(args):
         actual = run("git", "-C", str(tree / "feeds" / feed["name"]), "rev-parse", "HEAD")
         if actual != feed["commit"]:
             raise ValueError("Feed checkout mismatch: " + feed["name"])
+    overlay, touched = apply_overlays(lock, tree)
+    if touched:
+        run("./scripts/feeds", "update", "-i", *touched, cwd=tree)
     run("./scripts/feeds", "install", "-a", cwd=tree)
     upstream, index = capture(lock, tree)
-    versions, added = integrate(lock, tree, index)
+    versions, added = integrate(lock, tree, index, overlay)
     plugins = dict(plan=lock['fingerprint'], versions=versions, recipes=sorted(added))
     write_json(tree / '.plugin-lock.json', plugins)
     write_json(ROOT / 'logs/plugin-lock.json', plugins)

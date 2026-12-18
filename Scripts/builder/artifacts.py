@@ -7,7 +7,7 @@ import tarfile
 import tempfile
 
 from .baseline import audit, delta
-from .common import ROOT, file_hash, read_json, read_lock, read_plugin_lock, run, write_json
+from .common import ROOT, file_hash, read_json, read_lock, read_plugin_lock, read_toml, run, write_json
 from .config import merge_config, profile_platform, serialize_config, validate_config
 from .fingerprints import config_marker, firmware_marker, source_marker
 
@@ -109,6 +109,96 @@ def validate_mtk_sysupgrade(path):
         raise ValueError("MTK wireless files missing from image: " + ", ".join(missing))
 
 
+REQUIREMENT_NAME = re.compile(r'^[A-Za-z0-9_.+-]+$')
+
+
+def validate_requirements(requirements, features=None):
+    if not isinstance(requirements, dict) or not requirements:
+        raise ValueError('Manifest requirements must be a non-empty table')
+    unknown = requirements.keys() - {'always', 'features'}
+    if unknown:
+        raise ValueError('Unknown manifest requirement sections: ' + ', '.join(sorted(unknown)))
+    sections = []
+    if 'always' in requirements:
+        sections.append(('always', requirements['always']))
+    feature_sections = requirements.get('features', {})
+    if not isinstance(feature_sections, dict):
+        raise ValueError('Manifest requirement features must be a table')
+    if features is not None:
+        unknown = feature_sections.keys() - set(features)
+        if unknown:
+            raise ValueError('Unknown requirement features: ' + ', '.join(sorted(unknown)))
+    for feature, section in feature_sections.items():
+        if not isinstance(feature, str) or not re.fullmatch(r'[a-z0-9-]+', feature):
+            raise ValueError('Invalid requirement feature: ' + str(feature))
+        sections.append(('features.' + feature, section))
+    for label, section in sections:
+        if not isinstance(section, dict):
+            raise ValueError('Requirement section must be a table: ' + label)
+        unknown = section.keys() - {'present', 'absent', 'versions'}
+        if unknown:
+            raise ValueError('Unknown keys in ' + label + ': ' + ', '.join(sorted(unknown)))
+        for key in ('present', 'absent'):
+            names = section.get(key, [])
+            if not isinstance(names, list) or any(not isinstance(n, str) or not REQUIREMENT_NAME.fullmatch(n) for n in names):
+                raise ValueError('Invalid package list in ' + label + '.' + key)
+            if len(set(names)) != len(names):
+                raise ValueError('Duplicate package in ' + label + '.' + key)
+        if set(section.get('present', [])).intersection(section.get('absent', [])):
+            raise ValueError('Package both present and absent in ' + label)
+        versions = section.get('versions', {})
+        if not isinstance(versions, dict):
+            raise ValueError('Invalid versions table in ' + label)
+        for name, pattern in versions.items():
+            if not isinstance(name, str) or not REQUIREMENT_NAME.fullmatch(name):
+                raise ValueError('Invalid package name in ' + label + '.versions')
+            if not isinstance(pattern, str) or not pattern:
+                raise ValueError('Invalid version pattern for ' + name + ' in ' + label)
+            try:
+                re.compile(pattern)
+            except re.error as error:
+                raise ValueError('Invalid version pattern for ' + name + ' in ' + label + ': ' + str(error)) from None
+            if name in section.get('present', []) or name in section.get('absent', []):
+                raise ValueError('Package listed under versions and presence in ' + label + ': ' + name)
+    return sections
+
+
+def manifest_versions(manifest):
+    versions = {}
+    for line in Path(manifest).read_text().splitlines():
+        fields = line.split()
+        if len(fields) >= 3 and fields[1] == '-':
+            versions[fields[0]] = fields[2]
+    if not versions:
+        raise ValueError('Empty or unrecognized manifest')
+    return versions
+
+
+def check_requirements(manifest, profile):
+    requirements = read_toml(ROOT / 'Config/manifest-requirements.toml')
+    features = {p.stem for p in (ROOT / 'Config/features').glob('*.config')}
+    sections = validate_requirements(requirements, features)
+    installed = manifest_versions(manifest)
+    profile_features = set(profile.get('features', []))
+    problems = []
+    for label, section in sections:
+        if label.startswith('features.') and label.split('.', 1)[1] not in profile_features:
+            continue
+        for name in section.get('present', []):
+            if name not in installed:
+                problems.append(label + ': missing package ' + name)
+        for name in section.get('absent', []):
+            if name in installed:
+                problems.append(label + ': unexpected package ' + name)
+        for name, pattern in section.get('versions', {}).items():
+            if name not in installed:
+                problems.append(label + ': missing package ' + name)
+            elif re.fullmatch(pattern, installed[name]) is None:
+                problems.append(label + ': ' + name + ' version ' + installed[name] + ' does not match ' + pattern)
+    if problems:
+        raise ValueError('Manifest requirements not met:\n' + '\n'.join(problems))
+
+
 def manifest_summary(manifest):
     kernel = None
     luci = set()
@@ -192,6 +282,7 @@ def collect(args):
     if not completion.is_file() or read_json(completion) != identity:
         raise ValueError("No successful compilation for this build. Run Scripts/compile.sh after prepare.")
     manifest = validate_image_packages(target, profile, lock["profile_id"], platform)
+    check_requirements(manifest, profile)
     audit(lock, tree, actual, manifest)
     check = profile.get('image_check')
     fit_images = None
@@ -213,8 +304,6 @@ def collect(args):
         provenance = {**lock, 'plugin_lock': plugins, 'package_candidates': lock['packages'],
                       'packages': {name: {**lock['packages'][name], 'commit': sha}
                                    for name, sha in plugins['versions']['commits'].items()}}
-        if 'xray' in plugins['versions']:
-            provenance['xray'] = plugins['versions']['xray']
         collect_assets(provenance, tree, staged, target, manifest, identity, fit_images)
         staged.replace(output)
 

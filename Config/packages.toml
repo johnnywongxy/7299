@@ -32,31 +32,15 @@ feature = "tunnel"
 mode = "nested"
 directories = ["luci-app-passwall"]
 
-# 透明代理
-[daed]
-outputs = { v2ray-geodata = ["v2ray-geoip", "v2ray-geosite"] }
-requires = { daed = ["dae"] }
-repository = "https://github.com/kenzok8/small.git"
-branch = "master"
-feature = "proxy"
-mode = "nested"
-directories = ["dae", "daed", "luci-app-daede", "v2ray-geodata"]
-
-# daed 配方需要同级的 ci/patches/dae-core；该目录由 daed 源码仓库维护
-[daed-ci]
-repository = "https://github.com/kenzok8/openwrt-daede.git"
-branch = "main"
-feature = "proxy"
-mode = "resources"
-directories = ["ci"]
-
-# 旧版源码的独立代理编译器；固定兼容快照，不随插件分支更新
-[golang-daed]
+# 最新 Go 工具链：把 feed 主线的 lang/golang 和用 Go 编译的软件包目录整体覆盖到源码树的 packages feed。
+# 分支头在每次构建时解析为 commit 并记入构建记录；源码树的 feed 已停在同一 commit 时不做改动。
+[golang]
 repository = "https://github.com/immortalwrt/packages.git"
-commit = "25ad600a90980bed1ee76a212f9a5e42b499bb62"
-profiles = ["7dr7299-mtk", "s20p-mtk"]
-mode = "golang-toolchain"
-version = "1.27"
+branch = "master"
+feature = "tunnel"
+mode = "overlay"
+directories = ["lang/golang", "net/sing-box", "net/geoview", "net/adguardhome", "libs/libcronet"]
+packages = ["golang", "sing-box", "geoview", "adguardhome", "libcronet"]
 
 # 异地组网
 [easytier]

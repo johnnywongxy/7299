@@ -3,8 +3,8 @@ import re
 import shutil
 import tempfile
 
-from .common import ROOT, SHA
-from .sources import checkout, resolve_refs, xray_lock
+from .common import SHA
+from .sources import checkout, resolve_refs
 
 
 def install_linux66_honk_stage(package, tree, profile_id):
@@ -80,8 +80,6 @@ def recipe_plan(lock, tree, index):
                 raise ValueError('Invalid recipe: ' + recipe)
             outputs = set(package.get('outputs', {}).get(recipe, [recipe]))
             candidates.append((name, directory, recipe, outputs))
-    if lock.get('xray_arch'):
-        candidates.append(('@xray', '.', 'xray-core', {'xray-core'}))
     plan, claimed, detached = {}, set(), set()
     while candidates:
         pending = []
@@ -110,10 +108,6 @@ def recipe_plan(lock, tree, index):
     if replace - approved:
         raise ValueError('No matching feed replacement: ' + ', '.join(sorted(replace - approved)))
     added = {recipe for entries in plan.values() for _, recipe, _ in entries}
-    for name, package in lock['packages'].items():
-        if ((package['mode'] == 'resources' and 'daed' in added) or
-                (package['mode'] == 'golang-toolchain' and added.intersection({'dae', 'daed'}))):
-            plan[name] = []
     return plan, added
 
 
@@ -133,107 +127,86 @@ def plugin_versions(lock, names, resolved):
             for name, pkg in lock['packages'].items() if name in names}
     if refs:
         resolved.update(resolve_refs(refs.values(), resolved))
-    versions = {'commits': {name: resolved[ref] for name, ref in refs.items()}}
-    if '@xray' in names:
-        versions['xray'] = xray_lock(lock['xray_arch'])
-    return versions
+    return {'commits': {name: resolved[ref] for name, ref in refs.items()}}
 
 
-def integrate(lock, tree, index):
+def repository_slug(url):
+    return url.rstrip('/').removesuffix('.git')
+
+
+def overlay_packages(root):
+    names = set()
+    for path in root.rglob('Makefile'):
+        if '.git' in path.parts:
+            continue
+        names.add(path.parent.name)
+        content = path.read_text(errors='replace')
+        names.update(re.findall(r'(?m)^PKG_NAME[ \t]*:?=[ \t]*(\S+)', content))
+        names.update(re.findall(r'(?m)^define[ \t]+Package/([A-Za-z0-9_+.-]+)', content))
+    return names
+
+
+def apply_overlays(lock, tree):
+    names = [name for name, package in lock['packages'].items() if package['mode'] == 'overlay']
+    if not names:
+        return {}, []
+    versions = plugin_versions(lock, names, {})
+    feeds = {repository_slug(feed['repository']): feed for feed in lock['source']['feeds']}
+    touched = set()
+    for name in names:
+        package = lock['packages'][name]
+        feed = feeds.get(repository_slug(package['repository']))
+        if feed is None:
+            raise ValueError('Overlay repository is not a feed: ' + name)
+        if feed['commit'] == versions['commits'][name]:
+            continue
+        root = tree / 'feeds' / feed['name']
+        with tempfile.TemporaryDirectory(prefix='owrt-overlay-') as temporary:
+            clone = Path(temporary) / 'source'
+            checkout(package['repository'], versions['commits'][name], clone)
+            available = set()
+            for directory in package['directories']:
+                relative = Path(directory)
+                origin = clone / relative
+                target = root / relative
+                if (relative.is_absolute() or not relative.parts or '..' in relative.parts
+                        or not origin.resolve().is_relative_to(clone.resolve()) or not origin.is_dir()
+                        or not target.resolve().is_relative_to(root.resolve())):
+                    raise ValueError('Invalid or missing overlay directory: ' + directory)
+                if target.is_symlink() or target.is_file():
+                    raise ValueError('Overlay target is not a directory: ' + directory)
+                available |= overlay_packages(origin)
+                if target.exists():
+                    shutil.rmtree(target)
+                shutil.copytree(origin, target, ignore=shutil.ignore_patterns('.git', '.github'))
+            missing = sorted(set(package['packages']) - available)
+            if missing:
+                raise ValueError('Overlay packages missing from directories: ' + ', '.join(missing))
+        touched.add(feed['name'])
+    return versions, sorted(touched)
+
+
+def integrate(lock, tree, index, overlay=None):
     plan, added = recipe_plan(lock, tree, index)
     versions = plugin_versions(lock, plan, {})
-    # Install recipes before their supplemental resources and toolchains.
+    if overlay:
+        versions['commits'].update(overlay['commits'])
     for name, entries in plan.items():
-        if name == '@xray':
-            continue
         package = lock['packages'][name]
-        mode = package['mode']
         with tempfile.TemporaryDirectory(prefix='owrt-package-') as temporary:
             clone = Path(temporary) / 'source'
             checkout(package['repository'], versions['commits'][name], clone)
-            if mode == 'golang-toolchain':
-                install_daed_go_toolchain(tree, clone, package['version'])
-                use_daed_go_toolchain(tree, package['version'], added)
-            elif mode == 'resources':
-                package_root = (tree / 'package').resolve()
-                for directory in package['directories']:
-                    origin = (clone / directory).resolve()
-                    target = (tree / 'package' / directory).resolve()
-                    if (not origin.is_relative_to(clone.resolve()) or not origin.is_dir()
-                            or not target.is_relative_to(package_root) or target == package_root):
-                        raise ValueError('Invalid resource directory: ' + directory)
-                    shutil.copytree(origin, target, ignore=shutil.ignore_patterns('.git', '.github'))
-            else:
-                install_recipes(tree, clone, package, entries)
-                staged = {recipe for _, recipe, _ in entries}
-                if 'honk' in staged:
-                    install_linux66_honk_stage(package, tree, lock['profile_id'])
-                if 'luci-app-adguardhome-tk' in staged:
-                    use_packaged_adguardhome(tree)
-                if 'luci-app-daede' in staged:
-                    use_feed_daed_defaults(tree)
-    if '@xray' in plan:
-        xray = versions['xray']
-        target = tree / "package/xray-core"
-        target.mkdir()
-        template = (ROOT / "Scripts/Makefiles/xray-core-prebuilt.mk").read_text()
-        replacements = dict(XRAY_VERSION=xray["version"], XRAY_TAG=xray["tag"], XRAY_ASSET=xray["asset"],
-                            XRAY_SOURCE=xray["asset"].removesuffix(".zip") + "-" + xray["version"] + "-" + str(xray["asset_id"]) + ".zip",
-                            XRAY_HASH=xray["sha256"], XRAY_ARCH_DEPENDS="@" + lock["xray_arch"],
-                            XRAY_ARCH_LABEL="x86-64" if lock["xray_arch"] == "x86_64" else "ARM64")
-        for key, value in replacements.items():
-            template = template.replace("@" + key + "@", value)
-        (target / "Makefile").write_text(template)
-        link = plan['@xray'][0][2]
-        if link:
-            link.unlink()
+            install_recipes(tree, clone, package, entries)
+            staged = {recipe for _, recipe, _ in entries}
+            if 'honk' in staged:
+                install_linux66_honk_stage(package, tree, lock['profile_id'])
+            if 'luci-app-adguardhome-tk' in staged:
+                use_packaged_adguardhome(tree)
     # Maintain the old Rust build fix without unrelated theme/download hacks.
     if "rust-host" in lock["source"].get("adaptations", []):
         for path in (tree / "feeds/packages").glob("*/rust/Makefile"):
             path.write_text(path.read_text().replace("ci-llvm=true", "ci-llvm=false"))
     return versions, added
-
-
-def install_daed_go_toolchain(tree, clone, version):
-    if not re.fullmatch(r"1\.[0-9]+", version):
-        raise ValueError("Invalid dae/daed Go version")
-    source = clone / "lang/golang"
-    for relative in ("golang-package.mk", "golang-values.mk", "golang-compiler.mk", "golang-version.mk",
-                     "golang-bootstrap/Makefile", "golang" + version + "/Makefile"):
-        if not (source / relative).is_file():
-            raise ValueError("Versioned Go toolchain changed upstream: " + relative)
-    # Versioned host binaries coexist with the feed's go-cross compiler. Do not
-    # import the default 'golang' alias or replace the upstream feed/helpers.
-    shutil.copytree(source, tree / "package/golang-daed", ignore=shutil.ignore_patterns("golang"))
-
-
-def use_daed_go_toolchain(tree, version, added):
-    for name in sorted(added.intersection({"dae", "daed"})):
-        path = tree / "package" / name / "Makefile"
-        content, dependencies = re.subn(r"(?m)^(PKG_BUILD_DEPENDS[ \t]*:?=[ \t]*)golang/host(?=[ \t]|$)",
-                                        lambda m: m[1] + "golang" + version + "/host", path.read_text())
-        content, includes = re.subn(r"(?m)^include \$\(TOPDIR\)/feeds/packages/lang/golang/golang-package\.mk[ \t]*$",
-                                   "include $(TOPDIR)/package/golang-daed/golang-package.mk", content)
-        if dependencies != 1 or includes != 1:
-            raise ValueError(name + ": Go build declarations changed upstream")
-        path.write_text(content)
-
-
-def use_feed_daed_defaults(tree):
-    """Point the daede LuCI recipe at the upstream feed defaults."""
-    path = tree / "package/luci-app-daede/Makefile"
-    if not path.is_file():
-        raise ValueError("luci-app-daede recipe is missing")
-    content = path.read_text()
-    replacements = (
-        ("$(CURDIR)/../dae/files/dae.config", "$(TOPDIR)/feeds/packages/net/dae/files/dae.config"),
-        ("$(CURDIR)/../daed/files/daed.config", "$(TOPDIR)/feeds/packages/net/daed/files/daed.config"),
-    )
-    for old, new in replacements:
-        if old not in content:
-            raise ValueError("luci-app-daede backend defaults path changed upstream")
-        content = content.replace(old, new)
-    path.write_text(content)
 
 
 def use_packaged_adguardhome(tree):
