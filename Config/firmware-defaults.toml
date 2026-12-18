@@ -1,13 +1,13 @@
 # 固件默认设置
 
 # 管理地址
-lan_ip = "192.168.123.1"
+lan_ip = "192.168.5.254"
 
 # 无线名称
-wifi_ssid = "ImmortalWrt"
+wifi_ssid = "Merlin"
 
 # 无线密码
-wifi_password = "12345678"
+wifi_password = "0217758258"
 
 # 无线加密
 wifi_encryption = "psk2"
@@ -16,7 +16,7 @@ wifi_encryption = "psk2"
 wifi_country = "US"
 
 # 5GHz 默认信道宽度；仅当无线驱动支持 160MHz 时生效
-wifi_5g_width = 160
+wifi_5g_width = 80
 
 # 关闭无线
 wifi_disabled = false
