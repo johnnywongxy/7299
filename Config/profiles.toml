@@ -173,10 +173,14 @@ replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 [profiles.x86-64.kernel_config]
 path = "target/linux/x86/64/config-6.18"
 
-# 上游启用 ACPI_EC 后 ACPI_SBS 成为新的可见符号，显式关闭以免 syncconfig 交互提示。
+# 上游启用 ACPI_EC 后，依赖它的 ACPI_SBS / SENSORS_ASUS_EC / MSI_EC / SAMSUNG_Q10 成为新的可见符号，
+# 显式关闭以免 syncconfig 交互提示。syncconfig 只报第一个新符号，需按 listnewconfig 一次列全。
 # NET_XGRESS 是 honk 的内核要求；上游 x86 默认未开，MTK 平台默认已开。
 [profiles.x86-64.kernel_config.options]
 ACPI_SBS = "n"
+MSI_EC = "n"
+SAMSUNG_Q10 = "n"
+SENSORS_ASUS_EC = "n"
 NET_XGRESS = "y"
 
 # S20P 闭源版
