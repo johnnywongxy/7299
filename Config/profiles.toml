@@ -259,7 +259,19 @@ hostname = "REDMI-AX6000-MTK"
 source = "padavan-ax6000"
 config = "Config/devices/XIAOMI-REDMI-AX6000-MTK.config"
 # 上游机型定义保留了 mt76 驱动和固件，但此源码没有对应配方；闭源驱动固件由 kmod-mt_wifi 提供。
-baseline_ignore = ["kmod-mt7915e", "kmod-mt7986-firmware", "mt7986-wo-firmware"]
+# 上游将这些引导链组件作为设备默认构建目标，但不会进入 rootfs manifest。
+baseline_ignore = [
+  "kmod-mt7915e",
+  "kmod-mt7986-firmware",
+  "mt7986-wo-firmware",
+  "trusted-firmware-a-mt7981-ram-ddr3",
+  "trusted-firmware-a-mt7981-ram-ddr4",
+  "trusted-firmware-a-mt7986-ram-ddr3",
+  "trusted-firmware-a-mt7986-ram-ddr4",
+  "trusted-firmware-a-mt7986-spim-nand-ddr4",
+  "trusted-firmware-a-mt7988-ram-comb",
+  "u-boot-mt7986_xiaomi_redmi-router-ax6000",
+]
 # 闭源驱动内置 WPA / WPA3 / OWE / WPS，不使用 hostapd；上游机型默认的 wpad 在这里用不上，按 7DR7299 MTK 的做法移除。
 remove = ["wpad-openssl"]
 features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]

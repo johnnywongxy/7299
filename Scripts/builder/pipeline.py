@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 import os
 from pathlib import Path
+import subprocess
+import time
 
 from .baseline import audit, capture, delta, expand
 from .common import ROOT, fingerprint, read_lock, run, write_json
@@ -21,6 +23,19 @@ def build_identity(lock):
                 run_id=os.environ.get("GITHUB_RUN_ID", "local"), run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
 
 
+def update_feeds(tree):
+    # A GitHub TLS timeout fails one feed clone and scripts/feeds only exits
+    # non-zero afterwards, so retry the update before giving up.
+    for attempt in range(3):
+        try:
+            return run("./scripts/feeds", "update", "-a", cwd=tree)
+        except subprocess.CalledProcessError:
+            if attempt == 2:
+                raise
+            print(f"Feed update attempt {attempt + 1} of 3 failed; retrying", flush=True)
+        time.sleep(attempt + 1)
+
+
 def prepare(args):
     lock = read_lock(args.lock)
     if lock["ci_hash"] != ci_hash():
@@ -35,7 +50,7 @@ def prepare(args):
         f"{feed['kind']} {feed['name']} {feed['repository']}^{feed['commit']}\n"
         for feed in lock["source"]["feeds"]
     ))
-    run("./scripts/feeds", "update", "-a", cwd=tree)
+    update_feeds(tree)
     for feed in lock["source"]["feeds"]:
         actual = run("git", "-C", str(tree / "feeds" / feed["name"]), "rev-parse", "HEAD")
         if actual != feed["commit"]:
