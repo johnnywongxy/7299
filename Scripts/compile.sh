@@ -12,10 +12,12 @@ rm -f -- .build-complete.json
 identity=$(<.build-identity.json)
 rm -rf -- bin/targets
 make download -j"$jobs" 2>&1 | tee "$log_dir/download.log"
-# Checksum and make errors are not hidden. Retry serially for useful diagnostics.
+# Diagnostic branch only: keep going past failures and list every package that failed.
 parallel_time_log="$log_dir/build-time-parallel.tsv"
-serial_time_log="$log_dir/build-time-serial.tsv"
-if ! BUILD_TIME_LOG="$parallel_time_log" make -j"$jobs" 2>&1 | tee "$log_dir/build.log"; then
-  BUILD_TIME_LOG="$serial_time_log" make -j1 V=s 2>&1 | tee "$log_dir/build-serial.log"
+if ! BUILD_TIME_LOG="$parallel_time_log" make -k -j"$jobs" 2>&1 | tee "$log_dir/build.log"; then
+  grep -E "ERROR: package/.* failed to build" "$log_dir/build.log" | sort -u > "$log_dir/failed-packages.txt" || true
+  echo "Packages that failed to build:"
+  cat "$log_dir/failed-packages.txt"
+  exit 1
 fi
 printf '%s\n' "$identity" > .build-complete.json

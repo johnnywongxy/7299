@@ -194,14 +194,14 @@ jobs:
           retention-days: ${{ needs.plan.outputs.retention_days }}
           if-no-files-found: error
       - name: Save successful compiler cache
-        if: inputs.validate_only != true && (matrix.ccache_write)
+        if: always() && inputs.validate_only != true && (matrix.ccache_write)
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: ${{ env.CCACHE_DIR }}
           key: ${{ steps.build-cache.outputs.cache-primary-key }}
       - name: Save successful host and toolchain cache
-        if: inputs.validate_only != true && (steps.cache-plan.outputs.enabled == 'true' && steps.toolchain-cache.outputs.cache-hit != 'true')
+        if: always() && inputs.validate_only != true && (steps.cache-plan.outputs.enabled == 'true' && steps.toolchain-cache.outputs.cache-hit != 'true')
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -210,7 +210,7 @@ jobs:
             ${{ env.SOURCE_DIR }}/staging_dir/toolchain-*
           key: ${{ steps.cache-plan.outputs.toolchain_key }}
       - name: Save successful package host tools cache
-        if: inputs.validate_only != true && (steps.cache-plan.outputs.enabled == 'true' && steps.hostpkg-cache.outputs.cache-hit != 'true')
+        if: always() && inputs.validate_only != true && (steps.cache-plan.outputs.enabled == 'true' && steps.hostpkg-cache.outputs.cache-hit != 'true')
         continue-on-error: true
         uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
