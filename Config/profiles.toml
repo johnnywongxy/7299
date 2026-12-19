@@ -301,8 +301,11 @@ config = "Config/devices/TIANYI-TYFZA1.config"
 upstream_config = "target/linux/rtl9617c/tyfza1-port/tyfza1.config"
 # 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
 features = ["zh-cn", "ccache", "bbr", "maofan", "upnp", "kms", "proxy", "bpf", "tunnel"]
-# ImmortalWrt 的 LuCI 配方按 feed 目录结构引用 luci.mk；本项目把插件装在 package/ 下，改为按 TOPDIR 引用。
-patches = ["Scripts/Patches/ponwrt-tyfza1-vlmcsd-luci-include.patch"]
+# ImmortalWrt 的 LuCI 与 Go 配方按 feed 目录结构引用 luci.mk / golang-package.mk；本项目把插件装在 package/ 下，改为按 TOPDIR 引用。
+patches = [
+  "Scripts/Patches/ponwrt-tyfza1-vlmcsd-luci-include.patch",
+  "Scripts/Patches/ponwrt-tyfza1-geoview-golang-include.patch",
+]
 # tyfza1-pon-control 用主机 cargo 编译 aarch64 musl 的 Rust 静态库。
 rust_targets = ["aarch64-unknown-linux-musl"]
 # 设备默认提供底层包；发布前逐项核对仍在镜像里。

@@ -1,0 +1,19 @@
+Include golang-package.mk through TOPDIR in the ImmortalWrt GeoView recipe.
+
+ImmortalWrt keeps its Go packages next to lang/golang in the packages
+feed and includes golang-package.mk relatively. This project installs
+plugin recipes directly under package/custom/, where that path does not
+exist, so the recipe cannot be read. The golang helpers are in the
+source's own packages feed.
+
+--- a/package/custom/geoview/Makefile
++++ b/package/custom/geoview/Makefile
+@@ -19,7 +19,7 @@
+ GO_PKG:=github.com/snowie2000/geoview
+ 
+ include $(INCLUDE_DIR)/package.mk
+-include ../../lang/golang/golang-package.mk
++include $(TOPDIR)/feeds/packages/lang/golang/golang-package.mk
+ 
+ define Package/geoview
+   SECTION:=net
