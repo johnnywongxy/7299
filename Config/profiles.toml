@@ -181,15 +181,9 @@ replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 [profiles.x86-64.kernel_config]
 path = "target/linux/x86/64/config-6.18"
 
-# 上游启用 ACPI_EC 后，依赖它的 ACPI_SBS / SENSORS_ASUS_EC / MSI_EC / SAMSUNG_Q10 成为新的可见符号，
-# 显式关闭以免 syncconfig 交互提示。syncconfig 只报第一个新符号，需按 listnewconfig 一次列全。
-# NET_XGRESS 是 honk 的内核要求；上游 x86 默认未开，MTK 平台默认已开。
+# 上游启用 ACPI_EC 后 ACPI_SBS 成为新的可见符号，显式关闭以免 syncconfig 交互提示。
 [profiles.x86-64.kernel_config.options]
 ACPI_SBS = "n"
-MSI_EC = "n"
-SAMSUNG_Q10 = "n"
-SENSORS_ASUS_EC = "n"
-NET_XGRESS = "y"
 
 # S20P 闭源版
 [profiles.s20p-mtk]
@@ -255,7 +249,7 @@ replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 [profiles.xiaomi-redmi-ax6000-mtk]
 release_warning = "仅适用于更换 512MB SPI-NAND 并刷入 512M 版 BL2 / U-Boot 的 Xiaomi Redmi AX6000（U-Boot 布局）。分区表沿用 lgs2007m/Redmi-AX6000-SPI-NAND-512MB 的方案（ubi 位于 0x600000，490MB），不适用于原厂 128MB 或原厂布局的机器。initramfs-factory.ubi 用于 U-Boot 下首次刷入，随后用 sysupgrade.bin 升级；不要把 sysupgrade 当作原厂首次刷入包。闭源版不集成 Mesh / usteer；HNAT / WARP 与透明代理需验证兼容性。"
 display_name = "Xiaomi Redmi AX6000 · MTK"
-hostname = "REDMI-AX6000-MTK"
+hostname = "XIAOMI-REDMI-AX6000-MTK"
 source = "padavan-ax6000"
 config = "Config/devices/XIAOMI-REDMI-AX6000-MTK.config"
 # 上游机型定义保留了 mt76 驱动和固件，但此源码没有对应配方；闭源驱动固件由 kmod-mt_wifi 提供。
