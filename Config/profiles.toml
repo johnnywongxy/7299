@@ -44,6 +44,11 @@ branch = "openwrt-24.10-6.6"
 vendor_wireless = true
 wireless_defaults = "mtwifi-shell"
 
+[sources.ponwrt-tyfza1]
+adaptations = ["luci-version"]
+repository = "https://github.com/johnnywongxy/openwrt-tyfza1.git"
+branch = "master"
+
 # 7DR7299 开源版
 [profiles.7dr7299-mt76]
 release_warning = "仅适用于 TP-Link TL-7DR7299 v1。MT76 / MTK 的引导器及分区布局需分别核对，不保证直接互刷。sysupgrade.itb 用于匹配布局的 OpenWrt 升级；recovery.itb 为恢复镜像，不是原厂首次刷入包；不发布引导器。"
@@ -284,3 +289,30 @@ path = "target/linux/mediatek/filogic/config-6.6"
 BPF_SYSCALL = "y"
 BPF_JIT = "y"
 NET_SCH_BPF = "y"
+
+# 天翼 TYFZA1 闭源无线 · 硬件转发
+[profiles.tianyi-tyfza1]
+release_warning = "仅适用于中国电信天翼 TYFZA1（板号 `tianyi,tyfza1-2p5g`），全千兆版与 2.5G 口版共用同一镜像。上游 PonWRT-TYFZA1 为实验性移植，PON 认证、无线与硬件转发随上游修复。首次刷入需先安装 TYFZA1 U-Boot 1.8，在恢复网页按机型选择 conf-1（全千兆）或 conf-0（2.5G）后刷入 sysupgrade.bin；首次启动会备份并移除原厂系统卷，回原厂前先恢复原厂分区布局。无线沿用上游默认（`TYFZA1-2.4G` / `TYFZA1-5G`，密码 `88888888`，国家 CN）。与 crysister 源码的 TYFZA1 镜像分区布局不同，不能互刷。"
+display_name = "Tianyi TYFZA1"
+hostname = "TIANYI-TYFZA1"
+source = "ponwrt-tyfza1"
+config = "Config/devices/TIANYI-TYFZA1.config"
+# 以上游固件自己的配置为基线；PON、无线、硬件转发和按需安装的内核模块都由它选好。
+upstream_config = "target/linux/rtl9617c/tyfza1-port/tyfza1.config"
+# 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
+features = ["zh-cn", "ccache", "bbr", "maofan", "upnp", "kms", "proxy", "bpf", "tunnel"]
+# ImmortalWrt 的 LuCI 配方按 feed 目录结构引用 luci.mk；本项目把插件装在 package/ 下，改为按 TOPDIR 引用。
+patches = ["Scripts/Patches/ponwrt-tyfza1-vlmcsd-luci-include.patch"]
+# tyfza1-pon-control 用主机 cargo 编译 aarch64 musl 的 Rust 静态库。
+rust_targets = ["aarch64-unknown-linux-musl"]
+# 设备默认提供底层包；发布前逐项核对仍在镜像里。
+baseline_required = ["kmod-rtl-ax-ap", "tyfza1-pon-control", "tyfza1-storage", "tyfza1-runtime-firmware"]
+protect = [
+  "kmod-rtl-ax-ap",
+  "tyfza1-pon-control",
+  "tyfza1-storage",
+  "tyfza1-runtime-firmware",
+  "luci-app-tyfza1-pon",
+]
+# 上游用 ucode 版无线脚本，并由 board.d 设定无线默认值；本项目的无线默认值在这里不适用。
+wireless = false

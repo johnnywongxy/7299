@@ -1,0 +1,18 @@
+Include luci.mk through TOPDIR in the ImmortalWrt Vlmcsd LuCI app.
+
+ImmortalWrt keeps the recipe two directories below feeds/luci and includes
+../../luci.mk relatively. This project installs plugin recipes directly under
+package/, where that path does not exist, so the recipe is not scanned and
+the package never appears. The LuCI apps of the other profiles include
+$(TOPDIR)/feeds/luci/luci.mk the same way.
+
+--- a/package/luci-app-vlmcsd/Makefile
++++ b/package/luci-app-vlmcsd/Makefile
+@@ -9,6 +9,6 @@
+ LUCI_TITLE:=LuCI support for Vlmcsd KMS Server
+ LUCI_DEPENDS:=+vlmcsd
+ 
+-include ../../luci.mk
++include $(TOPDIR)/feeds/luci/luci.mk
+ 
+ # call BuildPackage - OpenWrt buildroot signature

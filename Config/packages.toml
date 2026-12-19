@@ -34,13 +34,46 @@ directories = ["luci-app-passwall"]
 
 # 最新 Go 工具链：把 feed 主线的 lang/golang 和用 Go 编译的软件包目录整体覆盖到源码树的 packages feed。
 # 分支头在每次构建时解析为 commit 并记入构建记录；源码树的 feed 已停在同一 commit 时不做改动。
+# 覆盖要求 ImmortalWrt packages 是该源码的 feed，因此按机型选取；官方 OpenWrt feed 的机型不在此列。
 [golang]
 repository = "https://github.com/immortalwrt/packages.git"
 branch = "master"
-feature = "tunnel"
+profiles = [
+  "7dr7299-mt76",
+  "7dr7299-mtk",
+  "s20p-mt76",
+  "jdcloud-re-cs-06",
+  "x86-64",
+  "s20p-mtk",
+  "youhua-pt1500-h01",
+  "zte-g7615",
+  "xiaomi-redmi-ax6000-mtk",
+]
 mode = "overlay"
 directories = ["lang/golang", "net/sing-box", "net/geoview", "net/adguardhome", "libs/libcronet"]
 packages = ["golang", "sing-box", "geoview", "adguardhome", "libcronet"]
+
+# 官方 OpenWrt feed 没有下面三个配方，仅 TYFZA1 从 ImmortalWrt 取。
+[geoview]
+repository = "https://github.com/immortalwrt/packages.git"
+branch = "master"
+profiles = ["tianyi-tyfza1"]
+mode = "whole"
+directories = ["net/geoview"]
+
+[vlmcsd]
+repository = "https://github.com/immortalwrt/packages.git"
+branch = "master"
+profiles = ["tianyi-tyfza1"]
+mode = "whole"
+directories = ["net/vlmcsd"]
+
+[luci-app-vlmcsd]
+repository = "https://github.com/immortalwrt/luci.git"
+branch = "master"
+profiles = ["tianyi-tyfza1"]
+mode = "nested"
+directories = ["applications/luci-app-vlmcsd"]
 
 # 异地组网
 [easytier]
