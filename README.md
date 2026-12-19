@@ -24,11 +24,9 @@
 | ZTE ZXHN G7615 v1<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6（当前禁用）· LZMA / FIT | ✅ | ✅ | ✅ | ✅ | — |
 | Xiaomi Redmi AX6000 · MTK<br><sub>[padavanonly/24.10-6.6][padavan-2410]</sub> | MT7986A · MT7976 Wi-Fi 6（AX6000）· 512MB SPI-NAND · U-Boot 布局 · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | — |
 
-`✅` 集成 · `—` 未集成。PassWall 机型统一启用 sing-box、GeoView 和 Nftables 透明代理，不含 Xray。
+`✅` 集成 · `—` 未集成。PassWall 机型统一启用 sing-box、GeoView 和 Nftables 透明代理。
 
-全部机型启用 UPnP（开机自启）和 KMS（Vlmcsd，默认关闭，在「服务 → Vlmcsd KMS Server」里开启）。
-
-全部机型的 dnsmasq 为 2.93。TL-7DR7299 · MTK 的源码仍停在 2.91，构建时用 `Scripts/Patches/padavan-7dr7299-dnsmasq-2.93.patch` 换成 OpenWrt `openwrt-25.12` 分支的配方（含该分支在 2.93 之后的全部修复补丁）。Xiaomi Redmi AX6000 · MTK 的源码停在 2.90，同理用 `Scripts/Patches/padavan-ax6000-dnsmasq-2.93.patch` 换成同一份配方。
+全部机型启用 UPnP和 KMS。全部机型的 dnsmasq 为 2.93。
 
 ## 默认
 
