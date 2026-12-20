@@ -4,13 +4,13 @@ from pathlib import Path
 import subprocess
 import time
 
-from .baseline import audit, capture, delta, expand
+from .baseline import audit, capture, delta, expand, package_index
 from .common import ROOT, fingerprint, read_lock, run, write_json
 from .config import validate_config
 from .defaults import apply_defaults, customize_luci
 from .fingerprints import ci_hash
 from .patches import apply_kernel_config, apply_source_patches, apply_ustream_ssl_write_patch
-from .plugins import apply_overlays, integrate
+from .plugins import apply_overlays, check_recipe_dependencies, integrate
 
 
 def build_identity(lock):
@@ -93,6 +93,7 @@ def prepare(args):
     write_json(tree / "files/usr/share/openwrt-build/build-info.json", identity)
     values = delta(lock, upstream)
     actual = expand(tree, {**upstream, **values})
+    check_recipe_dependencies(tree, package_index(tree), added)
     audit(lock, tree, actual)
     validate_config(lock["profile_id"], lock["profile"], actual, values)
     print("Configuration verified: " + lock["profile_id"])

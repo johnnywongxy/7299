@@ -186,6 +186,37 @@ def apply_overlays(lock, tree):
     return versions, sorted(touched)
 
 
+DEPENDENCY = re.compile(r'(?<![A-Za-z0-9_.+:-])\+(@?[A-Za-z0-9_.+:-]+)')
+DEPENDS = re.compile(r'(?m)^\s*(?:LUCI_)?DEPENDS\s*(?::|\?|\+)?=\s*(.*)$')
+
+
+def recipe_dependencies(makefile):
+    """Unconditional package dependencies of a recipe, as written in its Makefile."""
+    text = re.sub(r'\\\n', ' ', makefile.read_text(encoding='utf-8', errors='replace'))
+    names = set()
+    for value in DEPENDS.findall(text):
+        for token in DEPENDENCY.findall(value):
+            name = token.split('/')[0]
+            if ':' not in token and '@' not in name and '$' not in name:
+                names.add(name)
+    return names
+
+
+def check_recipe_dependencies(tree, index, added):
+    """Refuse plugin recipes whose unconditional dependencies the source cannot provide."""
+    # Kconfig cannot select a package the tree does not provide and says nothing;
+    # the rootfs install fails hours later, so stop before anything is compiled.
+    provided = set(index) | {alias for meta in index.values() for alias in meta['provides']}
+    for name, meta in sorted(index.items()):
+        source = Path(meta['source'])
+        if source.parent.name not in added or source.parent.parent.name not in ('package', 'custom'):
+            continue
+        missing = recipe_dependencies(tree / source) - provided
+        if missing:
+            raise ValueError(name + ' depends on packages the source does not provide: '
+                             + ', '.join(sorted(missing)))
+
+
 def integrate(lock, tree, index, overlay=None):
     plan, added = recipe_plan(lock, tree, index)
     versions = plugin_versions(lock, plan, {})
