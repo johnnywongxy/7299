@@ -74,7 +74,7 @@ python3 Scripts/build.py plan --profile x86-64 --force
 - G7615 仅适用于 v1；上游当前以 TTL/TFTP 内存引导验证为主，持久化前请核对 CU / CT 分区方案。
 - 赵云使用 LZMA / FIT 内核，保留上游 7 MiB 内核区与 eMMC 布局，刷前确认引导器兼容。
 - Xiaomi Redmi AX6000 · MTK 仅适用于改装 512MB SPI-NAND 并使用 512M 版 BL2 / U-Boot（U-Boot 布局）的机器：分区沿用 [lgs2007m/Redmi-AX6000-SPI-NAND-512MB](https://github.com/lgs2007m/Redmi-AX6000-SPI-NAND-512MB) 的方案（ubi 490MB，SPI-NAND 52MHz），原厂 128MB 或原厂布局的机器不要刷。
-- Tianyi TYFZA1 仅适用于已安装 [TYFZA1 U-Boot 1.8](https://github.com/LeoooChen/U-Boot-TYFZA1) 的机器：在恢复网页按机型选 conf-1（全千兆）或 conf-0（2.5G）后刷入 sysupgrade.bin；首次启动会备份并移除原厂系统卷，回原厂前先恢复原厂分区布局。无线为上游默认（`TYFZA1-2.4G` / `TYFZA1-5G`，密码 `88888888`），与 crysister 源码的 TYFZA1 镜像布局不同，不能互刷。
+- Tianyi TYFZA1 的 rootfs 约 81 MiB，原厂布局（上限约 33 MiB）和 v0.9.3-beta 及更早的上游固件（32.09 MiB）都放不下，不要把它当作原厂首次刷入包：先用 [TYFZA1 U-Boot 1.8](https://github.com/LeoooChen/U-Boot-TYFZA1) 恢复网页（按机型选 conf-1 或 conf-0）刷入 [PonWRT-TYFZA1](https://github.com/LeoooChen/PonWRT-TYFZA1) v0.9.4-beta 或更新的官方固件，首次启动完成存储迁移后再用 sysupgrade 升级到本项目的镜像。无线为上游默认（`TYFZA1-2.4G` / `TYFZA1-5G`，密码 `88888888`），与 crysister 源码的 TYFZA1 镜像布局不同，不能互刷。
 - `recovery.itb` 是恢复镜像，不是原厂首次刷入包；首次登录请修改默认密码。
 
 [viking]: https://github.com/VIKINGYFY/immortalwrt/tree/owrt
