@@ -10,6 +10,11 @@ jobs=${BUILD_JOBS:-$(nproc)}
 [[ "$jobs" =~ ^[1-9][0-9]*$ ]] || { echo 'Invalid BUILD_JOBS' >&2; exit 1; }
 rm -f -- .build-complete.json
 identity=$(<.build-identity.json)
+# A source tree may pin its host Rust toolchain in rust-toolchain.toml; the
+# rustup proxies that build against it need it installed first.
+if [[ -f rust-toolchain.toml ]]; then
+  rustup show active-toolchain >/dev/null 2>&1 || rustup toolchain install
+fi
 rm -rf -- bin/targets
 make download -j"$jobs" 2>&1 | tee "$log_dir/download.log"
 # Checksum and make errors are not hidden. Retry serially for useful diagnostics.
