@@ -294,6 +294,8 @@ NET_SCH_BPF = "y"
 [profiles.tianyi-tyfza1]
 release_warning = "仅适用于中国电信天翼 TYFZA1（板号 `tianyi,tyfza1-2p5g`），全千兆版与 2.5G 口版共用同一镜像。上游 PonWRT-TYFZA1 为实验性移植，PON 认证、无线与硬件转发随上游修复。首次刷入需先安装 TYFZA1 U-Boot 1.8，在恢复网页按机型选择 conf-1（全千兆）或 conf-0（2.5G）后刷入 sysupgrade.bin；首次启动会备份并移除原厂系统卷，回原厂前先恢复原厂分区布局。无线沿用上游默认（`TYFZA1-2.4G` / `TYFZA1-5G`，密码 `88888888`，国家 CN）。与 crysister 源码的 TYFZA1 镜像分区布局不同，不能互刷。"
 display_name = "Tianyi TYFZA1"
+# 镜像沿用上游的命名，自报 OpenWrt；发布说明照此书写。
+distribution = "OpenWrt"
 hostname = "TIANYI-TYFZA1"
 source = "ponwrt-tyfza1"
 config = "Config/devices/TIANYI-TYFZA1.config"

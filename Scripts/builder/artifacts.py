@@ -219,7 +219,7 @@ def release_notes(lock, identity=None, config_name="Config-*.config", manifest=N
     platform = lock.get("platform") or profile_platform(profile)
     label = profile.get("display_name", lock["profile_id"])
     repository = source["repository"].removesuffix(".git")
-    notes = "ImmortalWrt · " + label + "\n\n"
+    notes = profile.get("distribution", "ImmortalWrt") + " · " + label + "\n\n"
     if identity:
         notes += "构建：`" + identity["repository_owner"] + "` · 北京时间 `" + identity["build_date"] + "`（编译开始）。\n\n"
     notes += "### 开始使用\n\n| 项目 | 默认设置 |\n| :--- | :--- |\n"
