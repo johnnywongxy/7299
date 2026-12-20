@@ -53,7 +53,29 @@ mode = "overlay"
 directories = ["lang/golang", "net/sing-box", "net/geoview", "net/adguardhome", "libs/libcronet"]
 packages = ["golang", "sing-box", "geoview", "adguardhome", "libcronet"]
 
-# 官方 OpenWrt feed 没有下面三个配方，仅 TYFZA1 从 ImmortalWrt 取。
+# 官方 OpenWrt feed 没有下面这些配方，仅 TYFZA1 从 ImmortalWrt 取；构建系统对依赖缺失的包不报错，
+# 所以 PassWall 的运行依赖和下面两个功能用的包都要在这里列出并在机型配置里选中。
+[chinadns-ng]
+repository = "https://github.com/immortalwrt/packages.git"
+branch = "master"
+profiles = ["tianyi-tyfza1"]
+mode = "whole"
+directories = ["net/chinadns-ng"]
+
+[dns2socks]
+repository = "https://github.com/immortalwrt/packages.git"
+branch = "master"
+profiles = ["tianyi-tyfza1"]
+mode = "whole"
+directories = ["net/dns2socks"]
+
+[tcping]
+repository = "https://github.com/immortalwrt/packages.git"
+branch = "master"
+profiles = ["tianyi-tyfza1"]
+mode = "whole"
+directories = ["net/tcping"]
+
 [geoview]
 repository = "https://github.com/immortalwrt/packages.git"
 branch = "master"
