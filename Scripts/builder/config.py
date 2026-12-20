@@ -158,6 +158,10 @@ def defaults(profile_id=None, specs=None, values=None, selections=None):
         if values["theme"] and profile_config.get("PACKAGE_luci-theme-" + values["theme"]) in ("n", "m"):
             raise ValueError("Default theme must be installed in the image")
         values["wireless"] = profile.get("wireless", platform["target"] != "x86")
+        if profile.get("wireless_upstream"):
+            if not values["wireless"]:
+                raise ValueError("wireless_upstream needs wireless hardware")
+            values["wireless_upstream"] = True
         if source.get("network_tuning") and platform["target"] != "x86":
             values["network_tuning"] = True
     return values

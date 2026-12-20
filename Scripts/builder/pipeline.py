@@ -81,7 +81,8 @@ def prepare(args):
     adaptations = lock["source"].get("adaptations", [])
     vendor = lock["source"].get("vendor_wireless", False)
     apply_defaults(tree, lock["defaults"], vendor, lock["source"].get("wireless_defaults"),
-                   lock["defaults"].get("wireless", True), project_overlay=True, added=added)
+                   lock["defaults"].get("wireless", True) and not lock["defaults"].get("wireless_upstream"),
+                   project_overlay=True, added=added)
     profile_patches = lock["profile"].get("patches", [])
     apply_source_patches(tree, profile_patches)
     if "ustream-ssl" in adaptations:

@@ -317,5 +317,5 @@ protect = [
   "tyfza1-runtime-firmware",
   "luci-app-tyfza1-pon",
 ]
-# 上游用 ucode 版无线脚本，并由 board.d 设定无线默认值；本项目的无线默认值在这里不适用。
-wireless = false
+# 上游用 ucode 版无线脚本，并由 board.d 设定无线默认值；本项目不改写，发布说明记为沿用上游。
+wireless_upstream = true

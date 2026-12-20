@@ -228,7 +228,9 @@ def release_notes(lock, identity=None, config_name="Config-*.config", manifest=N
     theme = "`" + values["theme"] + "`" if values.get("theme") else "沿用上游"
     notes += "| 界面 | " + theme + (" · 简体中文" if values.get("language_zh_cn") else "") + " |\n"
     notes += "| 主机名 | `" + values["hostname"] + "` |\n"
-    if values.get("wireless", platform["target"] != "x86"):
+    if values.get("wireless_upstream"):
+        notes += "| Wi-Fi | 沿用上游默认 |\n"
+    elif values.get("wireless", platform["target"] != "x86"):
         notes += "| Wi-Fi | `" + values["wifi_ssid"] + "` · `" + values["wifi_password"] + "` |\n"
     else:
         notes += "\n本机型无内置无线，不生成热点。\n"
