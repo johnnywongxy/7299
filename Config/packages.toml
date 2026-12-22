@@ -16,12 +16,12 @@ branch = "main"
 feature = "ui"
 mode = "whole"
 
-# 仅 7DR7299 MTK、Redmi AX6000 MTK 使用支持 APK / IPK 构建的 AdGuard Home LuCI 界面
+# 仅 7DR7299 MTK、Redmi AX6000 MTK、Ruijie RG-X60 Pro 使用支持 APK / IPK 构建的 AdGuard Home LuCI 界面
 [luci-app-adguardhome]
 recipe = "luci-app-adguardhome-tk"
 repository = "https://github.com/w9315273/luci-app-adguardhome.git"
 branch = "main"
-profiles = ["7dr7299-mtk", "xiaomi-redmi-ax6000-mtk"]
+profiles = ["7dr7299-mtk", "xiaomi-redmi-ax6000-mtk", "ruijie-rg-x60-pro"]
 mode = "whole"
 
 # 代理界面
@@ -48,6 +48,7 @@ profiles = [
   "youhua-pt1500-h01",
   "zte-g7615",
   "xiaomi-redmi-ax6000-mtk",
+  "ruijie-rg-x60-pro",
 ]
 mode = "overlay"
 directories = ["lang/golang", "net/sing-box", "net/geoview", "net/adguardhome", "libs/libcronet"]
@@ -113,9 +114,9 @@ feature = "proxy"
 mode = "nested"
 directories = ["honk", "luci-app-honk"]
 
-# Linux 6.6 compatibility core for 7DR7299 MTK and Redmi AX6000 MTK; other profiles use the stable core
+# Linux 6.6 compatibility core for 7DR7299 MTK, Redmi AX6000 MTK and Ruijie RG-X60 Pro; other profiles use the stable core
 [honk.linux66]
-profiles = ["7dr7299-mtk", "xiaomi-redmi-ax6000-mtk"]
+profiles = ["7dr7299-mtk", "xiaomi-redmi-ax6000-mtk", "ruijie-rg-x60-pro"]
 release = "linux66-2026.12.04.3"
 core_commit = "b03071fedcb8f4f2e02ca83cbb20dd908f84a0b1"
 arch = "aarch64"

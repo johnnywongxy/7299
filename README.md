@@ -24,6 +24,7 @@
 | ZTE ZXHN G7615 v1<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6（当前禁用）· LZMA / FIT | ✅ | ✅ | ✅ | ✅ | — |
 | Xiaomi Redmi AX6000 · MTK<br><sub>[padavanonly/24.10-6.6][padavan-2410]</sub> | MT7986A · MT7976 Wi-Fi 6（AX6000）· 512MB SPI-NAND · U-Boot 布局 · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | — |
 | Tianyi TYFZA1<br><sub>[openwrt-tyfza1][tyfza1]</sub> | RTL9617C · 10G EPON / XG(S)-PON · RTL8852C + RTL8192XB Wi-Fi 6 · 硬件转发 | ✅ | ✅ | ✅ | ✅ | — |
+| Ruijie RG-X60 Pro · 107m<br><sub>[padavanonly/24.10-6.6][padavan-2410]</sub> | MT7986A · MT7976 Wi-Fi 6（AX6000）· 128MB SPI-NAND · 107m 布局 · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | — |
 
 `✅` 集成 · `—` 未集成。PassWall 机型统一启用 sing-box、GeoView 和 Nftables 透明代理。
 
@@ -75,6 +76,7 @@ python3 Scripts/build.py plan --profile x86-64 --force
 - 赵云使用 LZMA / FIT 内核，保留上游 7 MiB 内核区与 eMMC 布局，刷前确认引导器兼容。
 - Xiaomi Redmi AX6000 · MTK 仅适用于改装 512MB SPI-NAND 并使用 512M 版 BL2 / U-Boot（U-Boot 布局）的机器：分区沿用 [lgs2007m/Redmi-AX6000-SPI-NAND-512MB](https://github.com/lgs2007m/Redmi-AX6000-SPI-NAND-512MB) 的方案（ubi 490MB，SPI-NAND 52MHz），原厂 128MB 或原厂布局的机器不要刷。
 - Tianyi TYFZA1 的 rootfs 约 81 MiB，原厂布局（上限约 33 MiB）和 v0.9.3-beta 及更早的上游固件（32.09 MiB）都放不下，不要把它当作原厂首次刷入包：先用 [TYFZA1 U-Boot 1.8](https://github.com/LeoooChen/U-Boot-TYFZA1) 恢复网页（按机型选 conf-1 或 conf-0）刷入 [PonWRT-TYFZA1](https://github.com/LeoooChen/PonWRT-TYFZA1) v0.9.4-beta 或更新的官方固件，首次启动完成存储迁移后再用 sysupgrade 升级到本项目的镜像。无线为上游默认（`TYFZA1-2.4G` / `TYFZA1-5G`，密码 `88888888`），与 crysister 源码的 TYFZA1 镜像布局不同，不能互刷。
+- Ruijie RG-X60 Pro · 107m 仅适用于闪存已是 107m 布局（ubi 分区 0x680000 起 0x6b00000）的机器，板名为 `ruijie,rg-x60-pro`：原厂布局的 ubi 只有 63 MiB，放不下本项目的镜像，不要刷入。该机的 sysupgrade 先删除旧卷再建新卷且不检查体积，所以构建时会核对内核与 rootfs 之后至少留 8 MiB 可写空间（本镜像约 20 MiB）。镜像按板名命名，SPI-NAND 时钟为 52MHz，都与 [锐捷官方社区固件](https://github.com/RuijieNetworksCommunity/MT798X-6.6-24.10) 一致，可直接从它升级；从其它固件刷入或刷回时需 `sysupgrade -F`。刷入与恢复要拆机接 TTL 进 U-Boot 走 TFTP，见 [OpenWrt 收录该机型时的说明](https://github.com/openwrt/openwrt/commit/3de3c2bdfa6b757a1ac9fa4d9905e0d268d98e5f)。
 - `recovery.itb` 是恢复镜像，不是原厂首次刷入包；首次登录请修改默认密码。
 
 [viking]: https://github.com/VIKINGYFY/immortalwrt/tree/owrt

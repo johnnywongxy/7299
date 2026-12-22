@@ -1,0 +1,54 @@
+Name the 107m image of the Ruijie RG-X60 Pro after its board name, and run the SPI-NAND at 52 MHz.
+
+The 107m device tree of upstream keeps the compatible of the stock layout,
+ruijie,rg-x60-pro, while its device definition is ruijie_rg-x60-pro-107m. An
+image takes its sysupgrade-<board>/CONTROL directory and its supported_devices
+from the device definition name, so a system running the 107m image refuses
+that very image with "invalid sysupgrade file". BOARD_NAME and SUPPORTED_DEVICES
+name the board the device tree reports, the way cmcc_rax3000m-emmc-mtk does.
+The image is then also accepted by the firmware of
+RuijieNetworksCommunity/MT798X-6.6-24.10, which reports the same board name. It
+does not fit the 63 MiB ubi partition of the stock layout, so that layout must
+not be flashed with it.
+
+That firmware also runs the SPI-NAND bus at 52 MHz with the read sampling
+calibration of this source's SPI controller driver, where the device tree of
+upstream stays at 20 MHz without calibration. Both are taken over here, as the
+Ruijie RG-X60 trees of this source already do.
+
+Reference: https://github.com/RuijieNetworksCommunity/MT798X-6.6-24.10/blob/openwrt-24.10-6.6/target/linux/mediatek/dts/mt7986a-ruijie-rg-x60-pro.dtsi
+
+--- a/target/linux/mediatek/dts/mt7986a-ruijie-rg-x60-pro-107m.dts
++++ b/target/linux/mediatek/dts/mt7986a-ruijie-rg-x60-pro-107m.dts
+@@ -155,10 +155,17 @@
+ 		#size-cells = <1>;
+ 		reg = <0>;
+ 
+-		spi-max-frequency = <20000000>;
++		spi-max-frequency = <52000000>;
+ 		spi-tx-bus-width = <4>;
+ 		spi-rx-bus-width = <4>;
+ 
++		spi-cal-enable;
++		spi-cal-mode = "read-data";
++		spi-cal-datalen = <7>;
++		spi-cal-data = /bits/ 8 <0x53 0x50 0x49 0x4E 0x41 0x4E 0x44>; /* 'SPINAND' */
++		spi-cal-addrlen = <5>;
++		spi-cal-addr = /bits/ 32 <0x0 0x0 0x0 0x0 0x0>;
++
+ 		mediatek,nmbm;
+ 		mediatek,bmt-max-ratio = <1>;
+ 		mediatek,bmt-max-reserved-blocks = <64>;
+--- a/target/linux/mediatek/image/filogic.mk
++++ b/target/linux/mediatek/image/filogic.mk
+@@ -2093,7 +2093,10 @@
+   DEVICE_MODEL := RG-X60 Pro-107M
+   DEVICE_DTS := mt7986a-ruijie-rg-x60-pro-107m
+   DEVICE_DTS_DIR := ../dts
++  # Match the CONTROL path expected by installed systems using the DTS board name.
++  BOARD_NAME := ruijie_rg-x60-pro
+   DEVICE_PACKAGES := kmod-mt7915e kmod-mt7986-firmware mt7986-wo-firmware
++  SUPPORTED_DEVICES := ruijie,rg-x60-pro
+   IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
+ endef
+ TARGET_DEVICES += ruijie_rg-x60-pro-107m
