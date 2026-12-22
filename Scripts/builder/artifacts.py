@@ -109,6 +109,67 @@ def validate_mtk_sysupgrade(path):
         raise ValueError("MTK wireless files missing from image: " + ", ".join(missing))
 
 
+IMAGE_CHECKS = ('fit-pair', 'emmc-fit', 'mtwifi-sysupgrade', 'ubi-space')
+# What UBI keeps for itself: the volume table (2), wear levelling (1), erase
+# block accounting (1) and the fastmap anchors (2), one eraseblock each on the
+# 128 KiB-block flash used here.
+UBI_RESERVED_BLOCKS = 6
+# MTD_UBI_BEB_LIMIT: bad blocks expected per 1024 blocks of the whole flash.
+UBI_BAD_BLOCKS_PER_1024 = 20
+
+
+def image_space(space):
+    """Validate a profile's ubi_space table and return what the check needs from it."""
+    try:
+        values = {name: space[name] for name in ("partition", "flash", "erase_block", "page", "min_data")}
+    except (KeyError, TypeError):
+        raise ValueError('ubi_space needs partition, flash, erase_block, page and min_data') from None
+    if (any(type(value) is not int or value < 0 for value in values.values())
+            or any(values[name] <= 0 for name in ("partition", "flash", "erase_block", "page"))
+            or values["partition"] > values["flash"] or 2 * values["page"] >= values["erase_block"]):
+        raise ValueError('Invalid ubi_space table: whole bytes, a partition no larger than the flash, '
+                         'a page below half the erase block')
+    # A logical eraseblock loses the two header pages of its physical eraseblock.
+    block = values["erase_block"]
+    # The reserve covers the whole flash: bad blocks are not evenly spread.
+    bad = -(-values["flash"] // block * UBI_BAD_BLOCKS_PER_1024 // 1024)
+    free = values["partition"] // block - bad - UBI_RESERVED_BLOCKS
+    return {**values, "leb": block - 2 * values["page"], "free_blocks": free}
+
+
+def validate_ubi_space(path, space):
+    """Refuse a sysupgrade image that leaves too little of a UBI partition for the data volume.
+
+    sysupgrade on such a device removes the old volumes before it creates the new
+    ones and never checks sizes, so an image that does not fit bricks it.
+    Returns what rootfs_data is left with, in bytes.
+    """
+    space = image_space(space)
+    members = {}
+    try:
+        with tarfile.open(path) as archive:
+            for member in archive:
+                if member.isfile() and member.name.endswith(("/kernel", "/root")):
+                    members.setdefault(member.name.rsplit("/", 1)[1], []).append(member.size)
+    except (tarfile.TarError, OSError) as error:
+        raise ValueError('Not a sysupgrade archive: ' + str(error)) from None
+    # The kernel and the rootfs become one static volume each; each takes its
+    # size rounded up to whole eraseblocks.
+    blocks = 0
+    for name in ("kernel", "root"):
+        found = members.get(name, [])
+        if len(found) != 1 or found[0] <= 0:
+            raise ValueError("Expected one non-empty %s member in the sysupgrade archive" % name)
+        blocks += -(-found[0] // space["leb"])
+    data = (space["free_blocks"] - blocks) * space["leb"]
+    if data < space["min_data"]:
+        raise ValueError("Kernel and rootfs take %d of %d UBI blocks and leave %d bytes for rootfs_data; "
+                         "%d required" % (blocks, space["free_blocks"], data, space["min_data"]))
+    print("UBI space verified: kernel and rootfs take %d of %d blocks; rootfs_data gets %d bytes "
+          "(at least %d required)" % (blocks, space["free_blocks"], data, space["min_data"]))
+    return data
+
+
 REQUIREMENT_NAME = re.compile(r'^[A-Za-z0-9_.+-]+$')
 
 
@@ -290,14 +351,16 @@ def collect(args):
     fit_images = None
     if check == 'fit-pair':
         fit_images = fit_device_images(target, platform, profile['display_name'])
-    elif check in ('emmc-fit', 'mtwifi-sysupgrade'):
+    elif check in ('emmc-fit', 'mtwifi-sysupgrade', 'ubi-space'):
         sysupgrades = list(target.glob('*' + platform['device'] + '*sysupgrade*.bin'))
         if len(sysupgrades) != 1:
             raise ValueError('Expected one sysupgrade image for ' + lock['profile_id'])
         if check == 'emmc-fit':
             validate_jdcloud_sysupgrade(sysupgrades[0], tree, profile.get('kernel_compression', 'lzma'))
-        else:
+        elif check == 'mtwifi-sysupgrade':
             validate_mtk_sysupgrade(sysupgrades[0])
+        else:
+            validate_ubi_space(sysupgrades[0], profile['ubi_space'])
     elif check is not None:
         raise ValueError('Unknown image check: ' + check)
     output.parent.mkdir(parents=True, exist_ok=True)

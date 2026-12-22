@@ -2,7 +2,7 @@
 import argparse
 import subprocess
 
-from .artifacts import collect, validate_requirements
+from .artifacts import IMAGE_CHECKS, collect, image_space, validate_requirements
 from .cache import cache_plan, cache_refresh
 from .common import ROOT, read_lock, read_toml
 from .fingerprints import ci_hash
@@ -50,6 +50,14 @@ def check(args):
         for patch in dict.fromkeys(patches):
             if not (ROOT / patch).is_file():
                 raise ValueError('Missing patch: ' + patch)
+        # An image check that cannot run has to fail here, not after the build.
+        if profile.get('image_check') not in (None,) + IMAGE_CHECKS:
+            raise ValueError(name + ': unknown image check: ' + str(profile['image_check']))
+        if profile.get('image_check') == 'ubi-space':
+            try:
+                image_space(profile.get('ubi_space'))
+            except ValueError as error:
+                raise ValueError(name + ': ' + str(error)) from None
         print(name, source['branch'], profile_platform(profile)['device'], len(config), 'settings')
 
 
