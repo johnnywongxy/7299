@@ -43,6 +43,10 @@ def firmware_fingerprint(lock, shared_inputs):
     inputs["profile"] = {k: v for k, v in lock["profile"].items() if k != "release_warning"}
     inputs["packages"] = [(name, {key: value for key, value in package.items() if key not in ("profiles", "exclude")})
                           for name, package in lock["packages"].items()]
+    layer = lock["source"].get("layer")
+    if layer:
+        return fingerprint(dict(inputs=inputs, shared=shared_inputs, files=input_hash(paths),
+                                port_files=input_hash(["Scripts/Ports/ponwrt-tyfza1"])))
     return fingerprint(dict(inputs=inputs, shared=shared_inputs, files=input_hash(paths)))
 
 
@@ -51,7 +55,8 @@ def firmware_marker(digest):
 
 
 def source_marker(source):
-    identity = {key: source[key] for key in ("repository", "branch", "commit")}
+    keys = ("repository", "branch", "commit", "layer")
+    identity = {key: source[key] for key in keys if key in source}
     return "<!-- build-source:" + fingerprint(identity) + " -->"
 
 

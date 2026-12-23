@@ -10,6 +10,7 @@ from .common import FIRMWARE_INPUTS, NETWORK_WORKERS, ROOT, SHA, fingerprint, re
 from .config import compression_profile, config_for, defaults, merge_config, package_overrides, profile_platform
 from .fingerprints import ci_hash, firmware_fingerprint, firmware_marker, input_hash
 from .plugins import plugin_versions
+from .ports import layer_source
 from .sources import parse_feeds, request, resolve_refs
 
 
@@ -99,7 +100,10 @@ def plan(args):
             if not repo.startswith("https://github.com/"):
                 raise ValueError("Unsupported source repository host: " + source["repository"])
             slug = repo.removeprefix("https://github.com/").removesuffix(".git")
-            content = request("https://raw.githubusercontent.com/" + slug + "/" + commit + "/feeds.conf.default").decode()
+            raw = "https://raw.githubusercontent.com/" + slug + "/" + commit + "/"
+            if source.get("port_layer"):
+                return layer_source(source, commit, raw)
+            content = request(raw + "feeds.conf.default").decode()
             return {**source, "commit": commit, "feeds": parse_feeds(content)}
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=NETWORK_WORKERS) as pool:

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta, timezone
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -15,12 +16,15 @@ from .plugins import apply_overlays, check_recipe_dependencies, integrate
 
 def build_identity(lock):
     started = datetime.now(timezone.utc)
-    return dict(repository_owner=lock["repository_owner"],
-                built_at=started.isoformat(timespec="seconds").replace("+00:00", "Z"),
-                build_date=started.astimezone(timezone(timedelta(hours=8))).strftime("%y.%m.%d-%H.%M.%S"),
-                profile_id=lock["profile_id"], fingerprint=lock["fingerprint"],
-                source_commit=lock["source"]["commit"], ci_commit=os.environ.get("GITHUB_SHA", "local"),
-                run_id=os.environ.get("GITHUB_RUN_ID", "local"), run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
+    identity = dict(repository_owner=lock["repository_owner"],
+                    built_at=started.isoformat(timespec="seconds").replace("+00:00", "Z"),
+                    build_date=started.astimezone(timezone(timedelta(hours=8))).strftime("%y.%m.%d-%H.%M.%S"),
+                    profile_id=lock["profile_id"], fingerprint=lock["fingerprint"],
+                    source_commit=lock["source"]["commit"], ci_commit=os.environ.get("GITHUB_SHA", "local"),
+                    run_id=os.environ.get("GITHUB_RUN_ID", "local"), run_attempt=os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
+    if lock["source"].get("layer"):
+        identity["layer"] = lock["source"]["layer"]
+    return identity
 
 
 def update_feeds(tree):
@@ -41,7 +45,19 @@ def prepare(args):
     if lock["ci_hash"] != ci_hash():
         raise ValueError("CI files changed since planning")
     tree = Path(args.source).resolve()
-    if run("git", "-C", str(tree), "rev-parse", "HEAD") != lock["source"]["commit"]:
+    layer_file = tree / ".port-layer.json"
+    if lock["source"].get("layer"):
+        if not layer_file.is_file():
+            raise ValueError("Port source was not materialized over its OpenWrt base")
+        layer = json.loads(layer_file.read_text(encoding="utf-8"))
+        expected = lock["source"]["layer"]
+        if (layer.get("port_commit") != lock["source"]["commit"]
+                or layer.get("openwrt_commit") != expected["openwrt"]["commit"]
+                or layer.get("argon_commit") != expected["argon"]["commit"]):
+            raise ValueError("Materialized port layer does not match the build plan")
+    elif layer_file.exists():
+        raise ValueError("Unexpected port layer in a plain source checkout")
+    if not lock["source"].get("layer") and run("git", "-C", str(tree), "rev-parse", "HEAD") != lock["source"]["commit"]:
         raise ValueError("Upstream SHA does not match plan")
     if (tree / '.upstream.json').exists():
         raise ValueError('Baseline already captured; prepare requires a fresh checkout')

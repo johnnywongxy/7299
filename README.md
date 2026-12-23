@@ -23,7 +23,7 @@
 | Youhua PT1500-H01<br><sub>[crysister/rtl9617c][rtl]</sub> | RTL9617C · 10G PON · 1×2.5G + 3×GE · ONU / PE 管理 · 无 Wi-Fi / FXS | ✅ | ✅ | ✅ | ✅ | — |
 | ZTE ZXHN G7615 v1<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6（当前禁用）· LZMA / FIT | ✅ | ✅ | ✅ | ✅ | — |
 | Xiaomi Redmi AX6000 · MTK<br><sub>[padavanonly/24.10-6.6][padavan-2410]</sub> | MT7986A · MT7976 Wi-Fi 6（AX6000）· 512MB SPI-NAND · U-Boot 布局 · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | — |
-| Tianyi TYFZA1<br><sub>[openwrt-tyfza1][tyfza1]</sub> | RTL9617C · 10G EPON / XG(S)-PON · RTL8852C + RTL8192XB Wi-Fi 6 · 硬件转发 | ✅ | ✅ | ✅ | ✅ | — |
+| Tianyi TYFZA1<br><sub>[PonWRT-TYFZA1][tyfza1]</sub> | RTL9617C · 10G EPON / XG(S)-PON · RTL8852C + RTL8192XB Wi-Fi 6 · 硬件转发 | ✅ | ✅ | ✅ | ✅ | — |
 | Ruijie RG-X60 Pro · 107m<br><sub>[padavanonly/24.10-6.6][padavan-2410]</sub> | MT7986A · MT7976 Wi-Fi 6（AX6000）· 128MB SPI-NAND · 107m 布局 · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | — |
 
 `✅` 集成 · `—` 未集成。PassWall 机型统一启用 sing-box、GeoView 和 Nftables 透明代理。
@@ -85,4 +85,4 @@ python3 Scripts/build.py plan --profile x86-64 --force
 [chasey]: https://github.com/chasey-dev/immortalwrt-mt798x-rebase/tree/25.12
 [rtl]: https://github.com/crysister/rtl9617c-immortalwrt/tree/master
 [zwrt]: https://github.com/fxfall/ZWRT/tree/next
-[tyfza1]: https://github.com/johnnywongxy/openwrt-tyfza1/tree/master
+[tyfza1]: https://github.com/LeoooChen/PonWRT-TYFZA1/tree/main

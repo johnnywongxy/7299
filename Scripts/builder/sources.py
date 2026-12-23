@@ -91,6 +91,7 @@ def checkout(repo, commit, dest):
         tree = Path(temporary) / "source"
         git = ("git", "-C", str(tree))
         run("git", "init", "-q", str(tree))
+        run(*git, "config", "core.autocrlf", "false")
         run(*git, "remote", "add", "origin", repo)
         run(*git, "fetch", "--depth=1", "--no-tags", "origin", commit, env=env)
         run(*git, "checkout", "-q", "--detach", "FETCH_HEAD")
@@ -106,3 +107,6 @@ def checkout_locked(args):
     if lock["fingerprint"] != args.fingerprint:
         raise ValueError("Build fingerprint changed after planning")
     checkout(lock["source"]["repository"], lock["source"]["commit"], Path(args.source))
+    if lock["source"].get("layer"):
+        from .ports import materialize
+        materialize(Path(args.source), lock["source"])

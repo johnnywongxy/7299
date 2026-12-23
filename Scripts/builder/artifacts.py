@@ -310,6 +310,9 @@ def release_notes(lock, identity=None, config_name="Config-*.config", manifest=N
         notes += "\n> " + warning.replace('{compression}', profile.get('kernel_compression', '').upper()) + "\n"
     notes += "\n<details>\n<summary>源码与文件</summary>\n\n"
     notes += "源码：[" + source["branch"] + " · " + source["commit"][:7] + "](" + repository + "/commit/" + source["commit"] + ")。\n\n"
+    if layer := source.get("layer"):
+        base_repo = layer["openwrt"]["repository"].removesuffix(".git")
+        notes += "移植层基座：[OpenWrt " + layer["openwrt"]["kernel"] + " · " + layer["openwrt"]["commit"][:7] + "](" + base_repo + "/commit/" + layer["openwrt"]["commit"] + ")。\n\n"
     notes += "校验：`sha256sums` · 完整配置：`" + config_name + "` · 包清单：`*.manifest` · 上游差异：`package-audit.json` · 构建记录：`build-info.json`。\n\n"
     notes += "其余构建诊断保存在 Actions 的 logs 附件中。\n\n</details>\n\n"
     notes += "<!-- build-fingerprint:" + lock["fingerprint"] + " -->\n"

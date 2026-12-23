@@ -46,8 +46,10 @@ wireless_defaults = "mtwifi-shell"
 
 [sources.ponwrt-tyfza1]
 adaptations = ["luci-version"]
-repository = "https://github.com/johnnywongxy/openwrt-tyfza1.git"
-branch = "master"
+repository = "https://github.com/LeoooChen/PonWRT-TYFZA1.git"
+branch = "main"
+# 该仓库是叠在 openwrt/openwrt 固定提交上的移植层，构建前按其 sources.lock.json 物化为可构建的树。
+port_layer = "ponwrt-tyfza1"
 
 # 7DR7299 开源版
 [profiles.7dr7299-mt76]
