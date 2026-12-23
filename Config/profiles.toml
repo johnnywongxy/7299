@@ -322,7 +322,7 @@ wireless_upstream = true
 
 # 锐捷 RG-X60 Pro 闭源无线 · 硬件转发（107m 布局）
 [profiles.ruijie-rg-x60-pro]
-release_warning = "仅适用于闪存已是 107m 布局（ubi 分区 0x680000 起 0x6b00000）的 Ruijie RG-X60 Pro，板名为 `ruijie,rg-x60-pro`。原厂布局的 ubi 只有 63 MiB，放不下本镜像，不要刷入。sysupgrade 先删除旧卷再建新卷且不检查体积，只在已运行 OpenWrt 的 107m 布局机器上使用：可直接从锐捷官方社区固件（RuijieNetworksCommunity/MT798X-6.6-24.10）升级，从其它固件刷入或刷回时需 `sysupgrade -F`。刷入与恢复都要拆机接 TTL 进 U-Boot 走 TFTP，步骤见 OpenWrt 收录该机型时的说明。SPI-NAND 时钟与锐捷官方固件相同，从上游的 20 MHz 提到 52 MHz，并带上驱动的读采样校准。本镜像的 rootfs 约 75 MiB，刷入后可写空间约 20 MiB（锐捷官方社区固件约 18 MiB）；构建时按 UBI 的记账方式核对，内核与 rootfs 之后至少留 8 MiB 可写空间。上游为社区移植，本镜像未做实机验证。"
+release_warning = "仅适用于闪存已是 107m 布局的 Ruijie RG-X60 Pro：`cat /proc/mtd` 里 ubi 分区的大小是 `06b00000`（0x680000 起 0x6b00000），板名为 `ruijie,rg-x60-pro`。原厂布局的 ubi 只有 63 MiB，放不下本镜像。板名区分不了这两种布局：OpenWrt 官方固件和上游按原厂布局构建的固件与本镜像的板名相同，会不加提示地接受本镜像；该机的 sysupgrade 先删除旧卷再建新卷且不检查体积，刷入后会在删除旧卷之后失败，刷前务必核对 ubi 分区的大小。已运行锐捷官方社区固件（[RuijieNetworksCommunity/MT798X-6.6-24.10](https://github.com/RuijieNetworksCommunity/MT798X-6.6-24.10)）的机器可直接升级；刷回锐捷官方社区固件时需 `sysupgrade -F`。本镜像只经 sysupgrade 刷入；从原厂固件首次刷入 OpenWrt 和恢复都要拆机接 TTL 进 U-Boot 走 TFTP，见 [OpenWrt 收录该机型时的说明](https://github.com/openwrt/openwrt/commit/3de3c2bdfa6b757a1ac9fa4d9905e0d268d98e5f)，该说明刷入的是原厂布局的 OpenWrt 官方镜像，不是本镜像。SPI-NAND 时钟与锐捷官方社区固件相同，从上游的 20 MHz 提到 52 MHz，并带上驱动的读采样校准。本镜像的 rootfs 约 75 MiB（锐捷官方社区固件约 18 MiB），刷入后可写空间约 20 MiB（锐捷官方社区固件约 78 MiB）；构建时按 UBI 的记账方式核对，内核与 rootfs 之后至少留 8 MiB 可写空间。上游为社区移植，本镜像未做实机验证。"
 image_check = "ubi-space"
 display_name = "Ruijie RG-X60 Pro · 107m"
 hostname = "RUIJIE-RG-X60-PRO"
@@ -344,8 +344,9 @@ baseline_ignore = [
 remove = ["wpad-openssl"]
 features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
-# 上游 107m 布局的设备树上报板名 ruijie,rg-x60-pro，镜像的归档目录和 supported_devices 却取自带 -107m 后缀的设备定义名，设备会拒绝自己构建的镜像；补丁让镜像按板名命名，板名与锐捷官方固件一致。
-# 同一补丁按锐捷官方固件把 SPI-NAND 时钟从 20 MHz 提到 52 MHz，并带上驱动的读采样校准参数。
+# 上游 107m 布局的设备树上报板名 ruijie,rg-x60-pro，镜像的归档目录和 supported_devices 却取自带 -107m 后缀的设备定义名，设备会拒绝自己构建的镜像；补丁让镜像按板名命名，板名与锐捷官方社区固件一致。
+# 两种布局的板名相同，OpenWrt 官方固件等原厂布局的固件因此也会接受本镜像；发布说明要求用户刷前核对 ubi 分区的大小。
+# 同一补丁按锐捷官方社区固件把 SPI-NAND 时钟从 20 MHz 提到 52 MHz，并带上驱动的读采样校准参数。
 # 源码 dnsmasq 停在 2.90，换成 2.93 配方。
 patches = [
   "Scripts/Patches/padavan-ax6000-x60-pro-107m.patch",
@@ -361,11 +362,12 @@ BPF_SYSCALL = "y"
 BPF_JIT = "y"
 NET_SCH_BPF = "y"
 
-# 107m 布局的 ubi 分区：0x680000 起 0x6b00000；闪存 128 MiB，擦除块 128 KiB、页 2 KiB。
+# 107m 布局的 ubi 分区：0x680000 起 0x6b00000；擦除块 128 KiB、页 2 KiB。
+# UBI 计算坏块预留时看到的整片闪存是 120 MiB（960 块）：NMBM 按设备树的 bmt-max-ratio = 1 预留 128 MiB 的 1/16 共 64 块。
 # 这台机器的 sysupgrade 先删除旧卷再建新卷且不检查体积，镜像放不下会在删除之后失败，所以收集阶段按 UBI 的记账方式核对。
 [profiles.ruijie-rg-x60-pro.ubi_space]
 partition = 112197632
-flash = 134217728
+flash = 125829120
 erase_block = 131072
 page = 2048
 # 可写数据卷（rootfs_data）至少 8 MiB。

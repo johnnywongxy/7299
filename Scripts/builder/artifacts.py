@@ -131,8 +131,9 @@ def image_space(space):
                          'a page below half the erase block')
     # A logical eraseblock loses the two header pages of its physical eraseblock.
     block = values["erase_block"]
-    # The reserve covers the whole flash: bad blocks are not evenly spread.
-    bad = -(-values["flash"] // block * UBI_BAD_BLOCKS_PER_1024 // 1024)
+    # The reserve covers the whole flash: bad blocks are not evenly spread. The kernel counts
+    # the flash in whole eraseblocks before it applies the rule.
+    bad = -(-(values["flash"] // block) * UBI_BAD_BLOCKS_PER_1024 // 1024)
     free = values["partition"] // block - bad - UBI_RESERVED_BLOCKS
     return {**values, "leb": block - 2 * values["page"], "free_blocks": free}
 
@@ -360,7 +361,7 @@ def collect(args):
         elif check == 'mtwifi-sysupgrade':
             validate_mtk_sysupgrade(sysupgrades[0])
         else:
-            validate_ubi_space(sysupgrades[0], profile['ubi_space'])
+            validate_ubi_space(sysupgrades[0], profile.get('ubi_space'))
     elif check is not None:
         raise ValueError('Unknown image check: ' + check)
     output.parent.mkdir(parents=True, exist_ok=True)
