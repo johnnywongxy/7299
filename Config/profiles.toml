@@ -93,6 +93,13 @@ config = "Config/devices/TPLINK-7DR7299-MTK.config"
 baseline_ignore = ["kmod-mt7992-firmware", "kmod-crypto-hw-safexcel", "trusted-firmware-a-mt7988-ram-comb"]
 # 上游默认 wpad 与闭源 MTK 无线栈冲突，由厂商无线组件接管。
 remove = ["wpad-openssl"]
+# 闭源有线（mtkhnat）、无线（mt_wifi7 / mt_hwifi）与无线卸载（warp / mtk_wed）必须进入镜像；发布前按包清单逐项核对。
+protect = [
+  "kmod-mediatek_hnat", "kmod-warp", "kmod-mtk_wed",
+  "kmod-mt_wifi7", "kmod-mt_wifi_cmn", "kmod-mt_hwifi", "kmod-mtk_pci",
+  "kmod-connac_if", "kmod-mt7992", "kmod-mt799a",
+  "luci-app-turboacc-mtk",
+]
 features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 patches = [
@@ -273,6 +280,11 @@ baseline_ignore = [
 ]
 # 闭源驱动内置 WPA / WPA3 / OWE / WPS，不使用 hostapd；上游机型默认的 wpad 在这里用不上，按 7DR7299 MTK 的做法移除。
 remove = ["wpad-openssl"]
+# 闭源有线（mtkhnat）、无线（mt_wifi）与无线卸载（warp）必须进入镜像；发布前按包清单逐项核对。
+protect = [
+  "kmod-mediatek_hnat", "kmod-warp", "kmod-mt_wifi", "kmod-conninfra",
+  "luci-app-turboacc-mtk",
+]
 features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 # 分区改为 512MB SPI-NAND 布局；源码 dnsmasq 停在 2.90，换成 2.93 配方。
@@ -342,6 +354,11 @@ baseline_ignore = [
 ]
 # 闭源驱动内置 WPA / WPA3 / OWE / WPS，不使用 hostapd；上游默认的 wpad 在这里用不上，按 7DR7299 MTK 的做法移除。
 remove = ["wpad-openssl"]
+# 闭源有线（mtkhnat）、无线（mt_wifi）与无线卸载（warp）必须进入镜像；发布前按包清单逐项核对。
+protect = [
+  "kmod-mediatek_hnat", "kmod-warp", "kmod-mt_wifi", "kmod-conninfra",
+  "luci-app-turboacc-mtk",
+]
 features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 # 上游 107m 布局的设备树上报板名 ruijie,rg-x60-pro，镜像的归档目录和 supported_devices 却取自带 -107m 后缀的设备定义名，设备会拒绝自己构建的镜像；补丁让镜像按板名命名，板名与锐捷官方社区固件一致。
