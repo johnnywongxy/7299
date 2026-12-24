@@ -4,7 +4,7 @@
 
 多机型固件自动构建 · 独立发布
 
-[下载固件](https://github.com/WoChen5770/openwrt_build/releases) · [在线构建](https://github.com/WoChen5770/openwrt_build/actions/workflows/build.yml) · [仓库检查](https://github.com/WoChen5770/openwrt_build/actions/workflows/check.yml)
+[下载固件](https://github.com/johnnywongxy/7299/releases) · [在线构建](https://github.com/johnnywongxy/7299/actions/workflows/build.yml) · [仓库检查](https://github.com/johnnywongxy/7299/actions/workflows/check.yml)
 
 </div>
 
@@ -29,21 +29,23 @@
 
 `✅` 集成 · `—` 未集成。PassWall 机型统一启用 sing-box、GeoView 和 Nftables 透明代理。
 
-全部机型启用 UPnP和 KMS。全部机型的 dnsmasq 为 2.93。
+全部机型启用 UPnP 和 KMS。全部机型的 dnsmasq 为 2.93。
 
 ## 默认
 
 - 管理：`192.168.5.254` · `root` / 空密码
-- 无线：`Merlin` / `1234567` · US · 5G 80MHz
+- 无线：`Merlin` / `1234567` · US · 5G 80MHz（TYFZA1 沿用上游默认 `TYFZA1-2.4G` / `TYFZA1-5G`）
 - 界面：MaoFan（备选 bootstrap）· 简体中文
-- 时区：Asia/Shanghai · 漫游：usteer · 802.11k/v/r（开源无线机型）
+- 时区：Asia/Shanghai · 漫游：usteer（启用了 `roaming` 特性组的机型）
+- ZTE G7615 / F7005TV3 内置 nftables 全锥形 NAT（`kmod-nft-fullcone`）：默认 `fullcone=1`、`fullcone6=0`，与上游默认的 `flow_offloading_hw=1` 同开；如遇 LAN 侧访问异常，可先关闭硬件流量卸载或全锥排查（参考 [ZWRT issue #170](https://github.com/fxfall/ZWRT/issues/170)）。
 
 ## 使用
 
 - **手动构建**：Actions 选机型或 `all`；`validate_only=true` 只校验，不编译不发布
 - **自动构建**：每日 01:58 检查源码 / 插件 / 配置，有变化才构建；02:30 兜底清理
-- **发布**：除 `validate_only=true` 外，所有构建都会发布成功机型的 Release，每机型保留 2 个
+- **发布**：除 `validate_only=true` 外，所有构建都会发布成功机型的 Release，每机型保留 2 个；每个 Release 的说明自动附带“本版更新”栏（与上一版对比：上游与项目提交、包新增及版本变化、插件与 feed 提交、构建补丁 / 特性 / 默认设置变化）
 - **缓存**：ccache + host / toolchain 按兼容组共享，hostpkg 按机型独立
+- **清理**：`cleanup.yml` 在构建完成后及每日 02:30 清理旧 Release、缓存和运行记录
 
 ## 配置
 
@@ -51,10 +53,14 @@
 | :--- | :--- |
 | `Config/profiles.toml` | 机型、源码、特性、包策略 |
 | `Config/devices/<机型>.config` | target / device 与差异配置 |
+| `Config/features/<特性>.config` | 可选特性组配置片段 |
 | `Config/packages.toml` | 第三方插件候选源、Go 工具链覆盖 |
 | `Config/firmware-defaults.toml` | 网络、主题、时区 |
 | `Config/build-settings.toml` | 并发、定时、保留周期 |
 | `Config/manifest-requirements.toml` | 发布前按包清单校验的承诺 |
+| `Scripts/Patches/` | 机型源码补丁（内核压缩、布局、无线等） |
+| `Scripts/uci-defaults/` | 首次启动默认设置脚本 |
+| `Scripts/Ports/` | TYFZA1 移植层附带文件 |
 
 可选私有覆盖：`Config/PRIVATE.config`、`Scripts/PRIVATE.sh`，不入库。
 
@@ -73,7 +79,7 @@ python3 Scripts/build.py plan --profile x86-64 --force
 
 - 构建以上游板级默认配置为基线，只叠加机型差异；未授权的包移除或替换会直接失败。
 - MT76 / MTK 两版不保证互刷，S20P 同理；H01 与 H10 不可混刷。
-- G7615 仅适用于 v1（ZX279132）；本项目补丁将上游 next 的 Syzygy `prod-single-104` 双 UBI 改为 `zwrt-full` 布局：13 MiB 只读保护区 + 12 MiB 64-bit FIT 内核（0x00d00000）+ 229 MiB 共享 UBI（0x01a00000，`ubi0:rootfs` SquashFS 与 `ubi0:rootfs_data` UBIFS overlay）+ 1 MiB `bbt_reserved`。该共享 UBI 布局的系统内 sysupgrade 走标准 kernel+ubi 路径，不包含原厂 U-Boot 2016.01 的拒绝检查（只在 `prod-single-104` 双 UBI 路径）。持久化刷入前必须先安装现代 Syzygy U-Boot（M6.16-OPEN 或更新）并在其分区预设中切换 `zwrt-full`，再从 Syzygy Web 恢复页 `/flash-combo` 刷入 `sysupgrade.bin`；不要在旧 `prod-single-104` 固件系统内直接 sysupgrade 切换布局，也不要在原厂 U-Boot 下刷写。`parameter tags`、`wlan`、`usercfg` 等原厂校准与配置分区切勿擦写（CU / CT 光校准位置不同）；上游仍标记为测试中，不要把 sysupgrade 当作原厂首次刷入包。
+- G7615 仅适用于 v1（ZX279132）；本项目通过 `Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch`（LZMA/FIT 内核）与 `Scripts/Patches/zwrt-zte-g7615-zwrt-full-layout.patch` 将上游 next 的 Syzygy `prod-single-104` 双 UBI 改为 `zwrt-full` 布局：13 MiB 只读保护区 + 12 MiB 64-bit FIT 内核（0x00d00000）+ 229 MiB 共享 UBI（0x01a00000，`ubi0:rootfs` SquashFS 与 `ubi0:rootfs_data` UBIFS overlay）+ 1 MiB `bbt_reserved`。该共享 UBI 布局的系统内 sysupgrade 走标准 kernel+ubi 路径，不包含原厂 U-Boot 2016.01 的拒绝检查（只在 `prod-single-104` 双 UBI 路径）。持久化刷入前必须先安装现代 Syzygy U-Boot（M6.16-OPEN 或更新）并在其分区预设中切换 `zwrt-full`，再从 Syzygy Web 恢复页 `/flash-combo` 刷入 `sysupgrade.bin`；不要在旧 `prod-single-104` 固件系统内直接 sysupgrade 切换布局，也不要在原厂 U-Boot 下刷写。`parameter tags`、`wlan`、`usercfg` 等原厂校准与配置分区切勿擦写（CU / CT 光校准位置不同）；上游仍标记为测试中，不要把 sysupgrade 当作原厂首次刷入包。
 - ZTE ZXHN F7005TV3 仅适用于中国电信版 F7005TV3（DTS `zx279133-zte-f7005tv3`）：原厂前 23 MiB 分区（含 4 MiB `parameter tags`）与尾部 1 MiB `bbt_reserved` 只读，本镜像写入 16 MiB 裸 FIT 内核（0x01700000）和 216 MiB UBI（0x02700000）；与 F7005MV3 等机型分区偏移不同，不能跨机型套用。首次刷入需拆机接 3.3V TTL，经 U-Boot TFTP 引导 initramfs.itb，备份只读分区后在内存版执行 `sysupgrade -n`，刷完后在 U-Boot 中修改 `mtdparts` / `bootcmd` 并 `saveenv`，详见上游 [F7005TV3 TTL 刷机指南](https://github.com/fxfall/ZWRT/blob/next/docs/flashing/ttl-flash-f7005tv3.md)。
 - 赵云使用 LZMA / FIT 内核，保留上游 7 MiB 内核区与 eMMC 布局，刷前确认引导器兼容。
 - Xiaomi Redmi AX6000 · MTK 仅适用于改装 512MB SPI-NAND 并使用 512M 版 BL2 / U-Boot（U-Boot 布局）的机器：分区沿用 [lgs2007m/Redmi-AX6000-SPI-NAND-512MB](https://github.com/lgs2007m/Redmi-AX6000-SPI-NAND-512MB) 的方案（ubi 490MB，SPI-NAND 52MHz），原厂 128MB 或原厂布局的机器不要刷。
