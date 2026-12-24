@@ -246,7 +246,7 @@ wireless = false
 
 # ZTE ZXHN G7615 v1
 [profiles.zte-g7615]
-release_warning = "仅适用于 ZTE ZXHN G7615 v1（DTS `zx279132-zte-g7615`；兼容 `zte,g7615` / `zte,g7615-cu` / `zte,g7615-ct`）。上游当前以 64-bit FIT initramfs 通过 TTL/TFTP 内存引导验证；持久化 sysupgrade 使用 {compression}/FIT 压缩内核，CU / CT 分区方案尚未最终定型，刷入前请核对上游文档和分区，不要将 sysupgrade 当作原厂首次刷入包。"
+release_warning = "仅适用于 ZTE ZXHN G7615 v1（ZX279132 四核；DTS `zx279132-zte-g7615`；兼容 `zte,g7615` / `zte,g7615-cu` / `zte,g7615-ct`）。上游 next 使用 Syzygy `prod-single-104` 双 UBI 布局（13 MiB 只读保护区 + 12 MiB 64-bit FIT 内核 + 1 MiB bootmeta + 104 MiB rootfs UBI + 125 MiB rootfs_data + 1 MiB bbt_reserved），持久化 sysupgrade 使用 {compression}/FIT 压缩内核，刷入前需先安装现代 Syzygy U-Boot（M6.16-OPEN 或更新）；仍运行原厂 ZTE U-Boot 2016.01 时 sysupgrade 会拒绝写入，原厂 U-Boot 下只能用 TTL/TFTP 引导 initramfs.itb 做内存测试。`parameter tags`、`wlan`、`usercfg` 等原厂校准与配置分区切勿擦写（CU / CT 光校准位置不同）；不要把 sysupgrade 当作原厂首次刷入包，上游仍标记为测试中。"
 display_name = "ZTE ZXHN G7615 v1"
 hostname = "ZTE-G7615"
 source = "zwrt"
@@ -258,6 +258,19 @@ patches = ["Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
 # Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
 features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
+
+# ZTE ZXHN F7005TV3（中国电信无 Wi-Fi 10G 光猫）
+[profiles.zte-f7005tv3]
+release_warning = "仅适用于中国电信 ZTE ZXHN F7005TV3（ZX279133，HW V3.1，vid=4；DTS `zx279133-zte-f7005tv3`；兼容 `zte,f7005tv3` / `zte,zxhn-f7005tv3`），不适用于 F7005MV3、F7015 等其他中兴光猫。原厂前 23 MiB 分区（u-boot 3M、others 2M、parameter tags 4M、wlan 4M、usercfg 8M、dbus 2M）与尾部 1 MiB bbt_reserved 为只读区，切勿刷写；本镜像使用 16 MiB 裸 FIT 内核 @0x01700000 + 216 MiB UBI @0x02700000，与 F7005MV3 的分区偏移不同，不能跨机型照搬。首次刷入需拆机接 3.3V TTL（115200 8N1，不接 VCC），经 U-Boot TFTP 引导 initramfs.itb，核对并备份只读分区后在内存版执行 `ubidetach -m 7; ubiformat /dev/mtd7 -y; sysupgrade -n <sysupgrade.bin>`；随后在 U-Boot 中设置 `mtdparts` 与 `bootcmd`（`mtd read kernel 0x88000000; bootm 0x88000000#config-1`）并 `saveenv`。不要把 sysupgrade 当作原厂首次刷入包；上游为社区移植并已在电信 10G-EPON 真机验证，本镜像未做实机验证。"
+display_name = "ZTE ZXHN F7005TV3"
+hostname = "ZTE-F7005TV3"
+source = "zwrt"
+config = "Config/devices/ZTE-F7005TV3.config"
+# 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
+# 该机型无 Wi-Fi、无 USB；Linux 7.3 下不启用 roaming。
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]
+replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
+wireless = false
 
 # 小米 Redmi AX6000 闭源版（512MB SPI-NAND）
 [profiles.xiaomi-redmi-ax6000-mtk]

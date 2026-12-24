@@ -47,6 +47,7 @@ profiles = [
   "s20p-mtk",
   "youhua-pt1500-h01",
   "zte-g7615",
+  "zte-f7005tv3",
   "xiaomi-redmi-ax6000-mtk",
   "ruijie-rg-x60-pro",
 ]
