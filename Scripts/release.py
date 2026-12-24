@@ -150,13 +150,161 @@ def release_title(profile_id, profile, built_at):
     return name + ' · ' + built.astimezone(BEIJING_TIME).strftime('%Y-%m-%d')
 
 
+def github_slug(url):
+    match = re.fullmatch(r'https?://github\.com/([^/]+)/([^/]+?)(?:\.git)?/?', (url or '').strip())
+    return match.group(1) + '/' + match.group(2) if match else None
+
+
+def release_asset_text(repository, asset):
+    endpoint = 'repos/' + repository + '/releases/assets/' + str(asset['id'])
+    return subprocess.check_output(['gh', 'api', '-H', 'Accept: application/octet-stream', endpoint], text=True)
+
+
+def manifest_versions(text):
+    versions = {}
+    for line in text.splitlines():
+        match = re.match(r'^([A-Za-z0-9_.+-]+)\s+-\s+(\S+)', line)
+        if match:
+            versions[match.group(1)] = match.group(2)
+    if not versions:
+        raise ValueError('Empty or unrecognized manifest')
+    return versions
+
+
+def commit_link(repository_slug, sha, length=8):
+    if repository_slug and re.fullmatch(r'[0-9a-f]{40}', sha or ''):
+        return f'[`{sha[:length]}`](https://github.com/{repository_slug}/commit/{sha})'
+    return f'`{(sha or "")[:length]}`'
+
+
+def compare_commit_lines(repository_slug, base, head, limit=30):
+    try:
+        data = gh_json('repos/' + repository_slug + '/compare/' + base + '...' + head)
+    except (OSError, subprocess.CalledProcessError, ValueError) as error:
+        print('Cannot compare commits for ' + repository_slug + ': ' + str(error))
+        return 0, ''
+    commits = data.get('commits') or []
+    total = data.get('total_commits', len(commits))
+    lines = []
+    for item in commits[:limit]:
+        sha = item.get('sha', '')
+        message = ((item.get('commit') or {}).get('message') or '').splitlines()
+        subject = message[0].strip() if message else ''
+        lines.append('- ' + commit_link(repository_slug, sha, 7) + ' ' + subject)
+    remaining = total - min(total, len(commits[:limit]))
+    if remaining > 0:
+        lines.append(f'- …其余 {remaining} 个提交见[完整对比](https://github.com/{repository_slug}/compare/{base}...{head})')
+    return total, '\n'.join(lines)
+
+
+def describe_source_changes(repository, current_info, previous_info):
+    parts = []
+    current_source = current_info.get('source') or {}
+    previous_source = previous_info.get('source') or {}
+    old_slug = github_slug(previous_source.get('repository') or '')
+    new_slug = github_slug(current_source.get('repository') or '')
+    old_commit, new_commit = previous_source.get('commit'), current_source.get('commit')
+    if old_slug and old_slug == new_slug and old_commit and new_commit and old_commit != new_commit:
+        total, lines = compare_commit_lines(new_slug, old_commit, new_commit)
+        if lines:
+            branch = current_source.get('branch') or ''
+            title = f'**上游源码**（`{new_slug}`' + (f' `{branch}`' if branch else '') + f'：`{old_commit[:7]}` → `{new_commit[:7]}`，共 {total} 个提交，含上游其它机型的改动）：'
+            parts.append(title + '\n' + lines)
+    old_ci, new_ci = previous_info.get('ci_commit'), current_info.get('ci_commit')
+    if old_ci and new_ci and old_ci != new_ci:
+        total, lines = compare_commit_lines(repository, old_ci, new_ci)
+        if lines:
+            parts.append(f'**项目改动**（`{old_ci[:7]}` → `{new_ci[:7]}`，共 {total} 个提交）：\n' + lines)
+    return parts
+
+
+def describe_package_changes(current_text, previous_text):
+    current = manifest_versions(current_text)
+    previous = manifest_versions(previous_text)
+    added = sorted(current.keys() - previous.keys())
+    removed = sorted(previous.keys() - current.keys())
+    changed = [(name, previous[name], current[name])
+               for name in sorted(current.keys() & previous.keys())
+               if previous[name] != current[name]]
+    parts = []
+    if added:
+        parts.append(f'**新增软件包**（{len(added)} 项）：' + '、'.join(f'`{name}`' for name in added))
+    if changed:
+        limit = 40
+        lines = [f'- `{name}`：`{old}` → `{new}`' for name, old, new in changed[:limit]]
+        if len(changed) > limit:
+            lines.append(f'- …其余 {len(changed) - limit} 项见 `*.manifest`')
+        parts.append(f'**版本变化**（{len(changed)} 项）：\n' + '\n'.join(lines))
+    if removed:
+        parts.append(f'**移除软件包**（{len(removed)} 项）：' + '、'.join(f'`{name}`' for name in removed))
+    if not parts:
+        parts.append('**软件包**：无变化')
+    return parts
+
+
+def describe_entry_changes(current_info, previous_info):
+    parts = []
+    old_packages = previous_info.get('packages') or {}
+    new_packages = current_info.get('packages') or {}
+    lines = []
+    for name in sorted(set(old_packages) | set(new_packages)):
+        old = old_packages.get(name) or {}
+        new = new_packages.get(name) or {}
+        old_commit, new_commit = old.get('commit'), new.get('commit')
+        if not old_packages.get(name):
+            lines.append('- 新增 `' + name + '`' + (f'：`{new_commit[:8]}`' if new_commit else ''))
+        elif not new_packages.get(name):
+            lines.append('- 移除 `' + name + '`')
+        elif old_commit and new_commit and old_commit != new_commit:
+            slug = github_slug(new.get('repository') or old.get('repository') or '')
+            lines.append(f'- `{name}`：{commit_link(slug, old_commit)} → {commit_link(slug, new_commit)}')
+    old_feeds = {f.get('name'): f.get('commit') for f in ((previous_info.get('source') or {}).get('feeds') or []) if f.get('name')}
+    new_feeds = {f.get('name'): f.get('commit') for f in ((current_info.get('source') or {}).get('feeds') or []) if f.get('name')}
+    for name in sorted(set(old_feeds) | set(new_feeds)):
+        old_commit, new_commit = old_feeds.get(name), new_feeds.get(name)
+        if old_commit != new_commit:
+            lines.append(f'- feed `{name}`：`{(old_commit or "无")[:8]}` → `{(new_commit or "无")[:8]}`')
+    if lines:
+        parts.append('**插件与外部源**：\n' + '\n'.join(lines))
+    return parts
+
+
+def describe_profile_changes(current_info, previous_info):
+    old_profile = previous_info.get('profile') or {}
+    new_profile = current_info.get('profile') or {}
+    lines = []
+    for key, label in (('patches', '构建补丁'), ('features', '功能组')):
+        old_set = set(old_profile.get(key) or [])
+        new_set = set(new_profile.get(key) or [])
+        added = sorted(new_set - old_set)
+        removed = sorted(old_set - new_set)
+        if added:
+            lines.append(f'- **{label}**：新增 ' + '、'.join(f'`{item}`' for item in added))
+        if removed:
+            lines.append(f'- **{label}**：移除 ' + '、'.join(f'`{item}`' for item in removed))
+    old_compression, new_compression = old_profile.get('kernel_compression'), new_profile.get('kernel_compression')
+    if old_compression != new_compression:
+        lines.append(f'- **内核压缩**：`{old_compression}` → `{new_compression}`')
+    old_defaults = previous_info.get('defaults') or {}
+    new_defaults = current_info.get('defaults') or {}
+    if old_defaults and new_defaults:
+        changed = []
+        for key in sorted(set(old_defaults) | set(new_defaults)):
+            if old_defaults.get(key) != new_defaults.get(key):
+                changed.append(f'`{key}`：{old_defaults.get(key)} → {new_defaults.get(key)}')
+        if changed:
+            lines.append('- **默认设置**：' + '；'.join(changed))
+    return ['**构建配置变化**：\n' + '\n'.join(lines)] if lines else []
+
+
 def compare_release(repository, profile, policy, assets, current_tag=None, releases=None):
     manifests = [path for path in assets if path.suffix == '.manifest']
     if len(manifests) != 1:
         raise ValueError('Expected one firmware package manifest')
+    current_text = manifests[0].read_text(encoding='utf-8')
     current = manifest_names(manifests[0])
     report = next((path for path in assets if path.name == 'package-audit.json'), None)
-    abis = json.loads(report.read_text()).get('abis', {}) if report else {}
+    abis = json.loads(report.read_text(encoding='utf-8')).get('abis', {}) if report else {}
     missing = {name for name in policy.get('protect', []) if not manifest_contains(current, name, abis.get(name))}
     if missing:
         raise ValueError('Protected packages missing before release: ' + ', '.join(sorted(missing)))
@@ -168,18 +316,35 @@ def compare_release(repository, profile, policy, assets, current_tag=None, relea
                     and re.fullmatch(re.escape(profile) + r'-r\d+-\d+', r['tag_name'])),
                    key=lambda r: (r.get('published_at') or '', r['id']), default=None)
     if not previous:
-        return ''
+        return '\n### 本版更新\n\n首次发布，无上一版本可对比。\n'
     files = [a for a in previous['assets'] if a['name'].endswith('.manifest')]
     if len(files) != 1:
         print('Previous release has no unique manifest: ' + previous['tag_name'])
         return ''
-    endpoint = 'repos/' + repository + '/releases/assets/' + str(files[0]['id'])
-    text = subprocess.check_output(['gh', 'api', '-H', 'Accept: application/octet-stream', endpoint], text=True)
-    old = parse_manifest(text)
+    old_text = release_asset_text(repository, files[0])
+    old = parse_manifest(old_text)
     removed, added = sorted(old - current), sorted(current - old)
     print('Previous release:', previous['tag_name'], 'removed:', removed, 'added:', added)
-    return (f"\n与 `{previous['tag_name']}` 对比：新增 {len(added)} 项，移除 {len(removed)} 项（按包名，含 ABI 变化）。\n"
-            + ('\n移除：' + '、'.join('`' + name + '`' for name in removed) + '\n' if removed else ''))
+    parts = [f"与 `{previous['tag_name']}` 对比：新增 {len(added)} 项，移除 {len(removed)} 项（按包名，含 ABI 变化）。"]
+    if removed:
+        parts.append('移除：' + '、'.join('`' + name + '`' for name in removed))
+    previous_info, current_info = {}, {}
+    old_infos = [a for a in previous['assets'] if a['name'] == 'build-info.json']
+    current_infos = [path for path in assets if path.name == 'build-info.json']
+    if len(old_infos) == 1 and len(current_infos) == 1:
+        try:
+            previous_info = json.loads(release_asset_text(repository, old_infos[0]))
+            current_info = json.loads(current_infos[0].read_text(encoding='utf-8'))
+        except (subprocess.CalledProcessError, ValueError) as error:
+            print('Cannot read build-info for release comparison: ' + str(error))
+            previous_info, current_info = {}, {}
+    if previous_info and current_info:
+        parts.extend(describe_source_changes(repository, current_info, previous_info))
+    parts.extend(describe_package_changes(current_text, old_text))
+    if previous_info and current_info:
+        parts.extend(describe_entry_changes(current_info, previous_info))
+        parts.extend(describe_profile_changes(current_info, previous_info))
+    return '\n### 本版更新\n\n' + '\n\n'.join(parts) + '\n'
 
 
 def publish(directory):
