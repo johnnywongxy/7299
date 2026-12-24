@@ -246,14 +246,14 @@ wireless = false
 
 # ZTE ZXHN G7615 v1
 [profiles.zte-g7615]
-release_warning = "仅适用于 ZTE ZXHN G7615 v1（ZX279132 四核；DTS `zx279132-zte-g7615`；兼容 `zte,g7615` / `zte,g7615-cu` / `zte,g7615-ct`）。上游 next 使用 Syzygy `prod-single-104` 双 UBI 布局（13 MiB 只读保护区 + 12 MiB 64-bit FIT 内核 + 1 MiB bootmeta + 104 MiB rootfs UBI + 125 MiB rootfs_data + 1 MiB bbt_reserved），持久化 sysupgrade 使用 {compression}/FIT 压缩内核，刷入前需先安装现代 Syzygy U-Boot（M6.16-OPEN 或更新）；仍运行原厂 ZTE U-Boot 2016.01 时 sysupgrade 会拒绝写入，原厂 U-Boot 下只能用 TTL/TFTP 引导 initramfs.itb 做内存测试。`parameter tags`、`wlan`、`usercfg` 等原厂校准与配置分区切勿擦写（CU / CT 光校准位置不同）；不要把 sysupgrade 当作原厂首次刷入包，上游仍标记为测试中。"
+release_warning = "仅适用于 ZTE ZXHN G7615 v1（ZX279132 四核；DTS `zx279132-zte-g7615`；兼容 `zte,g7615` / `zte,g7615-cu` / `zte,g7615-ct`）。本项目补丁将上游 next 的 Syzygy `prod-single-104` 双 UBI 改为 `zwrt-full` 布局（13 MiB 只读保护区 + 12 MiB 64-bit FIT 内核 @0x00d00000 + 229 MiB 共享 UBI @0x01a00000 + 1 MiB 只读 bbt_reserved，rootfs SquashFS 与 rootfs_data 卷同在 229 MiB UBI 内），持久化 sysupgrade 使用 {compression}/FIT 压缩内核。注意：该共享 UBI 布局的系统内 sysupgrade 走标准 kernel+ubi 路径，不包含原厂 U-Boot 2016.01 的拒绝检查（该检查只在 `prod-single-104` 双 UBI 路径）。刷入前必须先安装现代 Syzygy U-Boot（M6.16-OPEN 或更新）并在其分区预设中切换为 `zwrt-full`，再从 Syzygy Web 恢复页 `/flash-combo` 刷入本布局的 sysupgrade.bin；不要在旧 `prod-single-104` 固件系统内直接 sysupgrade 切换布局，也不要在原厂 U-Boot 下刷写，否则会软砖。`parameter tags`、`wlan`、`usercfg` 等原厂校准与配置分区切勿擦写（CU / CT 光校准位置不同）；不要把 sysupgrade 当作原厂首次刷入包，上游仍标记为测试中。"
 display_name = "ZTE ZXHN G7615 v1"
 hostname = "ZTE-G7615"
 source = "zwrt"
 config = "Config/devices/ZTE-G7615.config"
 kernel_compression = "lzma"
 compression_patches = { lzma = "Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch", gzip = "" }
-patches = ["Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
+patches = ["Scripts/Patches/zwrt-zte-g7615-zwrt-full-layout.patch", "Scripts/Patches/zwrt-mac80211-trace-strscpy.patch"]
 # 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
 # Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
 features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel"]

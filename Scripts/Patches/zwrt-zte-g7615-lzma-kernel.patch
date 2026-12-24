@@ -1,6 +1,7 @@
 Use LZMA-compressed FIT for the G7615 flash kernel. The upstream gzip kernel
-exceeds the device's 8 MiB kernel slot once the requested proxy, BTF and LuCI
-packages are included, while the initramfs remains gzip-compressed for RAM boot.
+leaves little room in the 12 MiB kernel slot once the requested proxy, BTF and
+LuCI packages are included, while the initramfs remains gzip-compressed for
+RAM boot.
 
 --- a/target/linux/zte/image/pon-onus.mk
 +++ b/target/linux/zte/image/pon-onus.mk

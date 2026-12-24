@@ -21,7 +21,7 @@
 | S20P · MTK<br><sub>[chasey-dev/25.12][chasey]</sub> | MT7986A · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | — |
 | JDCloud RE-CS-06<br><sub>[VIKINGYFY/owrt][viking]</sub> | IPQ5322 · QCA8386 · QCN9274 ath12k 开源无线 · PPE · eMMC · LZMA / FIT | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Youhua PT1500-H01<br><sub>[crysister/rtl9617c][rtl]</sub> | RTL9617C · 10G PON · 1×2.5G + 3×GE · ONU / PE 管理 · 无 Wi-Fi / FXS | ✅ | ✅ | ✅ | ✅ | — |
-| ZTE ZXHN G7615 v1<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6 · LZMA / FIT · Syzygy 双 UBI | ✅ | ✅ | ✅ | ✅ | — |
+| ZTE ZXHN G7615 v1<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279132 · 10G PON · 1×2.5G + 3×1G · MT7916 Wi-Fi 6 · LZMA / FIT · Syzygy zwrt-full（12M kernel + 229M UBI） | ✅ | ✅ | ✅ | ✅ | — |
 | ZTE ZXHN F7005TV3<br><sub>[fxfall/ZWRT][zwrt]</sub> | ZX279133 · 10G PON · 1×2.5G + 3×1G · 无 Wi-Fi / USB · 16M kernel + 216M UBI | ✅ | ✅ | ✅ | ✅ | — |
 | Xiaomi Redmi AX6000 · MTK<br><sub>[padavanonly/24.10-6.6][padavan-2410]</sub> | MT7986A · MT7976 Wi-Fi 6（AX6000）· 512MB SPI-NAND · U-Boot 布局 · 闭源无线 · HNAT / WARP | ✅ | ✅ | ✅ | ✅ | — |
 | Tianyi TYFZA1<br><sub>[PonWRT-TYFZA1][tyfza1]</sub> | RTL9617C · 10G EPON / XG(S)-PON · RTL8852C + RTL8192XB Wi-Fi 6 · 硬件转发 | ✅ | ✅ | ✅ | ✅ | — |
@@ -73,7 +73,7 @@ python3 Scripts/build.py plan --profile x86-64 --force
 
 - 构建以上游板级默认配置为基线，只叠加机型差异；未授权的包移除或替换会直接失败。
 - MT76 / MTK 两版不保证互刷，S20P 同理；H01 与 H10 不可混刷。
-- G7615 仅适用于 v1（ZX279132）；上游 next 使用 Syzygy `prod-single-104` 双 UBI 布局，持久化刷入前需先安装现代 Syzygy U-Boot（M6.16-OPEN 或更新），原厂 U-Boot 2016.01 下 sysupgrade 会拒绝写入，可用 TTL/TFTP 引导内存版 initramfs.itb。`parameter tags`、`wlan`、`usercfg` 等原厂校准与配置分区切勿擦写（CU / CT 光校准位置不同）。
+- G7615 仅适用于 v1（ZX279132）；本项目补丁将上游 next 的 Syzygy `prod-single-104` 双 UBI 改为 `zwrt-full` 布局：13 MiB 只读保护区 + 12 MiB 64-bit FIT 内核（0x00d00000）+ 229 MiB 共享 UBI（0x01a00000，`ubi0:rootfs` SquashFS 与 `ubi0:rootfs_data` UBIFS overlay）+ 1 MiB `bbt_reserved`。该共享 UBI 布局的系统内 sysupgrade 走标准 kernel+ubi 路径，不包含原厂 U-Boot 2016.01 的拒绝检查（只在 `prod-single-104` 双 UBI 路径）。持久化刷入前必须先安装现代 Syzygy U-Boot（M6.16-OPEN 或更新）并在其分区预设中切换 `zwrt-full`，再从 Syzygy Web 恢复页 `/flash-combo` 刷入 `sysupgrade.bin`；不要在旧 `prod-single-104` 固件系统内直接 sysupgrade 切换布局，也不要在原厂 U-Boot 下刷写。`parameter tags`、`wlan`、`usercfg` 等原厂校准与配置分区切勿擦写（CU / CT 光校准位置不同）；上游仍标记为测试中，不要把 sysupgrade 当作原厂首次刷入包。
 - ZTE ZXHN F7005TV3 仅适用于中国电信版 F7005TV3（DTS `zx279133-zte-f7005tv3`）：原厂前 23 MiB 分区（含 4 MiB `parameter tags`）与尾部 1 MiB `bbt_reserved` 只读，本镜像写入 16 MiB 裸 FIT 内核（0x01700000）和 216 MiB UBI（0x02700000）；与 F7005MV3 等机型分区偏移不同，不能跨机型套用。首次刷入需拆机接 3.3V TTL，经 U-Boot TFTP 引导 initramfs.itb，备份只读分区后在内存版执行 `sysupgrade -n`，刷完后在 U-Boot 中修改 `mtdparts` / `bootcmd` 并 `saveenv`，详见上游 [F7005TV3 TTL 刷机指南](https://github.com/fxfall/ZWRT/blob/next/docs/flashing/ttl-flash-f7005tv3.md)。
 - 赵云使用 LZMA / FIT 内核，保留上游 7 MiB 内核区与 eMMC 布局，刷前确认引导器兼容。
 - Xiaomi Redmi AX6000 · MTK 仅适用于改装 512MB SPI-NAND 并使用 512M 版 BL2 / U-Boot（U-Boot 布局）的机器：分区沿用 [lgs2007m/Redmi-AX6000-SPI-NAND-512MB](https://github.com/lgs2007m/Redmi-AX6000-SPI-NAND-512MB) 的方案（ubi 490MB，SPI-NAND 52MHz），原厂 128MB 或原厂布局的机器不要刷。
