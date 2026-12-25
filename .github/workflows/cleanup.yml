@@ -5,7 +5,8 @@ on:
     workflows: [Build firmware]
     types: [completed]
   schedule:
-    # GitHub Actions schedules use UTC: 18:30 UTC is 02:30 in Beijing.
+    # 目标为 UTC 18:30 = 北京时间 02:30；GitHub Actions 的 schedule 队列
+    # 可能有延迟，实际启动时间以 Actions 页面为准。
     - cron: '30 18 * * *'
   workflow_dispatch:
     inputs:

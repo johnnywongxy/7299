@@ -26,7 +26,8 @@ on:
         type: boolean
         default: false
   schedule:
-    # GitHub Actions schedules use UTC: 17:58 UTC is 01:58 in Beijing.
+    # 目标为 UTC 17:58 = 北京时间 01:58；GitHub Actions 的 schedule 队列
+    # 在高峰期常延迟数小时（近期实际多在 06:00 左右启动），cron 本身无法保证准点。
     - cron: '58 17 * * *'
 
 permissions:
