@@ -21,6 +21,9 @@ def input_hash(inputs):
     for path in sorted(set(files)):
         rel = path.relative_to(ROOT)
         digest.update(str(rel).encode() + b"\0")
+        # Executable bits become file modes in the image (rpcd ignores scripts
+        # without them), so a mode-only change must change the fingerprint too.
+        digest.update(str(path.stat().st_mode & 0o111).encode() + b"\0")
         update_file_hash(digest, path)
         digest.update(b"\0")
     return digest.hexdigest()
