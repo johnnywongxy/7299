@@ -1,10 +1,11 @@
 """Plan and verify upstream-first ImmortalWrt builds."""
 import argparse
+import re
 import subprocess
 
 from .artifacts import IMAGE_CHECKS, collect, image_space, validate_requirements
 from .cache import cache_plan, cache_refresh
-from .common import ROOT, read_lock, read_toml
+from .common import ROOT, read_lock, read_toml, run
 from .fingerprints import ci_hash
 from .config import compression_profile, config_for, profile_platform
 from .pipeline import prepare
@@ -12,7 +13,32 @@ from .planner import plan
 from .sources import checkout_locked
 
 
+EXECUTABLE_PATHS = (
+    re.compile(r"^Scripts/uci-defaults/[^/]+$"),
+    re.compile(r"^Scripts/Packages/[^/]+/root/(?:usr/libexec/rpcd|etc/init\.d|etc/uci-defaults|etc/hotplug\.d|usr/bin|usr/sbin|sbin|bin)/[^/]+$"),
+)
+
+
+def check_script_modes():
+    """Refuse scripts installed to executable locations whose Git mode is not 100755.
+
+    OpenWrt package recipes copy root/ files with their source permissions and
+    rpcd only loads /usr/libexec/rpcd/* files with the user execute bit, so a
+    script committed from Windows without the execute bit fails at runtime.
+    """
+    entries = run("git", "ls-files", "--stage", "-z", cwd=ROOT).split("\0")
+    wrong = []
+    for entry in filter(None, entries):
+        meta, path = entry.split("\t", 1)
+        mode = meta.split()[0]
+        if any(pattern.match(path) for pattern in EXECUTABLE_PATHS) and mode != "100755":
+            wrong.append(f"{path} ({mode})")
+    if wrong:
+        raise ValueError("Scripts in executable locations need Git mode 100755: " + ", ".join(wrong))
+
+
 def check(args):
+    check_script_modes()
     specs = read_toml(ROOT / 'Config/profiles.toml')
     packages = read_toml(ROOT / 'Config/packages.toml')
     defaults = read_toml(ROOT / 'Config/firmware-defaults.toml')
