@@ -57,6 +57,13 @@ def band_ssids(values):
             "6g": ssid}
 
 
+def wireless_country(values):
+    country = str(values.get("wifi_country", "US")).upper()
+    if not re.fullmatch(r"[A-Z]{2}", country):
+        raise ValueError("wifi_country must be a two-letter country code")
+    return country
+
+
 def single_quote(value):
     if not isinstance(value, str) or any(character in value for character in "\r\n\0"):
         raise ValueError("Firmware defaults must be single-line strings")
@@ -97,9 +104,26 @@ def rewrite_vendor_ucode_ssids(content, values):
     return content
 
 
+def rewrite_vendor_shell_country(content, values):
+    pattern = r"(?m)^([ \t]*set wireless\.\$\{dev\}\.country=).*$"
+    content, count = re.subn(pattern, lambda match: match[1] + uci_batch_quote(wireless_country(values)), content)
+    if count != 1:
+        raise ValueError("Vendor shell Wi-Fi country default changed upstream")
+    return content
+
+
+def rewrite_vendor_ucode_country(content, values):
+    content, count = re.subn(r'"country": "[A-Z]{2}"',
+                             lambda _: '"country": ' + json.dumps(wireless_country(values)), content)
+    if count != 1:
+        raise ValueError("Vendor Wi-Fi country default changed upstream")
+    return content
+
+
 def rewrite_ucidef_board(tree, values):
     """Patch the TYFZA1 port's board.d wireless defaults and its HT20 compatibility check."""
     ssids = band_ssids(values)
+    country = wireless_country(values)
     board = tree / "target/linux/rtl9617c/base-files/etc/board.d/03_wireless"
     if not board.is_file():
         raise ValueError("TYFZA1 board wireless defaults are missing")
@@ -115,6 +139,10 @@ def rewrite_ucidef_board(tree, values):
             content)
         if count != 1:
             raise ValueError("TYFZA1 board Wi-Fi " + band + " defaults changed upstream")
+    content, count = re.subn(r'(?m)^([ \t]*ucidef_set_country[ \t]+)"[A-Z]{2}"[ \t]*$',
+                             lambda match: match[1] + single_quote(country), content)
+    if count != 1:
+        raise ValueError("TYFZA1 board Wi-Fi country default changed upstream")
     board.write_text(content)
     script = tree / "target/linux/rtl9617c/base-files/etc/uci-defaults/92-tyfza1-wireless-country"
     if not script.is_file():
@@ -131,6 +159,10 @@ def rewrite_ucidef_board(tree, values):
     if content.count(needle) != 1:
         raise ValueError("TYFZA1 wireless key check changed upstream")
     content = content.replace(needle, '[ "$key" = ' + single_quote(values["wifi_password"]) + ' ]')
+    content, count = re.subn(r'(?m)^([ \t]*\[ -n "\$country" \] \|\| uci set "wireless\.\$1\.country=)[A-Z]{2}"$',
+                             lambda match: match[1] + country + '"', content)
+    if count != 1:
+        raise ValueError("TYFZA1 wireless country default changed upstream")
     script.write_text(content)
 
 
@@ -179,9 +211,7 @@ def rewrite_mac80211_defaults(content, values):
         + width_match[0].replace("width > 80", 'band_name != "5G" && width > 80', 1)
     )
     content = content[:width_match.start()] + width_override + content[width_match.end():]
-    country = str(values.get("wifi_country", "CN")).upper()
-    if not re.fullmatch(r"[A-Z]{2}", country):
-        raise ValueError("wifi_country must be a two-letter country code")
+    country = wireless_country(values)
     # Accept both `country || 'US'` and the newer `uc(configured_country || 'US')`.
     # ZWRT uses a double-quoted fallback, while VIKINGYFY uses single quotes.
     # The fallback variable is `country` in old wifi-scripts and
@@ -213,6 +243,7 @@ def apply_defaults(tree, values, vendor=False, wireless_defaults=None, wireless=
     if wireless and vendor and wireless_defaults == "mtwifi-shell":
         path = tree / "package/mtk/applications/mtwifi-cfg/files/mtwifi.sh"
         content = rewrite_vendor_shell_ssids(path.read_text(), values)
+        content = rewrite_vendor_shell_country(content, values)
         needle = "set wireless.default_${dev}.ssid=${ssid}"
         if content.count(needle) != 1:
             raise ValueError("Vendor shell Wi-Fi ssid assignment changed upstream")
@@ -230,6 +261,7 @@ def apply_defaults(tree, values, vendor=False, wireless_defaults=None, wireless=
     elif wireless and vendor:
         path = tree / "package/mtk/applications/mtwifi-cfg-ucode/files/lib/wifi/mtwifi.uc"
         content = rewrite_vendor_ucode_ssids(path.read_text(), values)
+        content = rewrite_vendor_ucode_country(content, values)
         if content.count(r'"ssid": defs.ssid,') != 1:
             raise ValueError("Vendor Wi-Fi ssid defaults changed upstream")
         content, count = re.subn(
