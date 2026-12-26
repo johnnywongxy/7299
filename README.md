@@ -31,10 +31,12 @@
 
 全部机型启用 UPnP 和 KMS。全部机型的 dnsmasq 为 2.93。
 
+全部机型内置固件更新组件 `fwupdate` / `luci-app-fwupdate`（LuCI「系统 → 固件更新」页与概览提醒）：默认检查 GitHub Releases 中 `johnnywongxy/7299` 的最新版本，按机型匹配镜像、校验 SHA-256 后调用 sysupgrade 安装；可在页面里关闭自动检查、配置下载加速镜像或代理，或用「机型匹配关键词」覆盖自动识别的机型。
+
 ## 默认
 
-- 管理：`192.168.5.254` · `root` / 空密码
-- 无线：`Merlin` / `1234567` · US · 5G 80MHz（TYFZA1 沿用上游默认 `TYFZA1-2.4G` / `TYFZA1-5G`）
+- 管理：`192.168.5.254`（ZTE G7615 / F7005TV3 为 `192.168.1.1`） · `root` / 空密码
+- 无线：2.4G `Merlin` · 5G `Merlin_5G` · `1234567` · US · 5G 80MHz（TYFZA1 密码 `88888888`、国家 CN）
 - 界面：MaoFan（备选 bootstrap）· 简体中文
 - 时区：Asia/Shanghai · 漫游：usteer（启用了 `roaming` 特性组的机型）
 - ZTE G7615 / F7005TV3 内置 nftables 全锥形 NAT（`kmod-nft-fullcone`）：默认 `fullcone=1`、`fullcone6=0`，与上游默认的 `flow_offloading_hw=1` 同开；如遇 LAN 侧访问异常，可先关闭硬件流量卸载或全锥排查（参考 [ZWRT issue #170](https://github.com/fxfall/ZWRT/issues/170)）。
@@ -59,6 +61,7 @@
 | `Config/build-settings.toml` | 并发、定时、保留周期 |
 | `Config/manifest-requirements.toml` | 发布前按包清单校验的承诺 |
 | `Scripts/Patches/` | 机型源码补丁（内核压缩、布局、无线等） |
+| `Scripts/Packages/` | 仓库内置软件包配方（fwupdate / luci-app-fwupdate） |
 | `Scripts/uci-defaults/` | 首次启动默认设置脚本 |
 | `Scripts/Ports/` | TYFZA1 移植层附带文件 |
 
@@ -83,7 +86,7 @@ python3 Scripts/build.py plan --profile x86-64 --force
 - ZTE ZXHN F7005TV3 仅适用于中国电信版 F7005TV3（DTS `zx279133-zte-f7005tv3`）：原厂前 23 MiB 分区（含 4 MiB `parameter tags`）与尾部 1 MiB `bbt_reserved` 只读，本镜像写入 16 MiB 裸 FIT 内核（0x01700000）和 216 MiB UBI（0x02700000）；与 F7005MV3 等机型分区偏移不同，不能跨机型套用。首次刷入需拆机接 3.3V TTL，经 U-Boot TFTP 引导 initramfs.itb，备份只读分区后在内存版执行 `sysupgrade -n`，刷完后在 U-Boot 中修改 `mtdparts` / `bootcmd` 并 `saveenv`，详见上游 [F7005TV3 TTL 刷机指南](https://github.com/fxfall/ZWRT/blob/next/docs/flashing/ttl-flash-f7005tv3.md)。
 - 赵云使用 LZMA / FIT 内核，保留上游 7 MiB 内核区与 eMMC 布局，刷前确认引导器兼容。
 - Xiaomi Redmi AX6000 · MTK 仅适用于改装 512MB SPI-NAND 并使用 512M 版 BL2 / U-Boot（U-Boot 布局）的机器：分区沿用 [lgs2007m/Redmi-AX6000-SPI-NAND-512MB](https://github.com/lgs2007m/Redmi-AX6000-SPI-NAND-512MB) 的方案（ubi 490MB，SPI-NAND 52MHz），原厂 128MB 或原厂布局的机器不要刷。
-- Tianyi TYFZA1 的 rootfs 约 81 MiB，原厂布局（上限约 33 MiB）和 v0.9.3-beta 及更早的上游固件（32.09 MiB）都放不下，不要把它当作原厂首次刷入包：先用 [TYFZA1 U-Boot 1.8](https://github.com/LeoooChen/U-Boot-TYFZA1) 恢复网页（按机型选 conf-1 或 conf-0）刷入 [PonWRT-TYFZA1](https://github.com/LeoooChen/PonWRT-TYFZA1) v0.9.4-beta 或更新的官方固件，首次启动完成存储迁移后再用 sysupgrade 升级到本项目的镜像。无线为上游默认（`TYFZA1-2.4G` / `TYFZA1-5G`，密码 `88888888`），与 crysister 源码的 TYFZA1 镜像布局不同，不能互刷。
+- Tianyi TYFZA1 的 rootfs 约 81 MiB，原厂布局（上限约 33 MiB）和 v0.9.3-beta 及更早的上游固件（32.09 MiB）都放不下，不要把它当作原厂首次刷入包：先用 [TYFZA1 U-Boot 1.8](https://github.com/LeoooChen/U-Boot-TYFZA1) 恢复网页（按机型选 conf-1 或 conf-0）刷入 [PonWRT-TYFZA1](https://github.com/LeoooChen/PonWRT-TYFZA1) v0.9.4-beta 或更新的官方固件，首次启动完成存储迁移后再用 sysupgrade 升级到本项目的镜像。无线默认 2.4G `Merlin` / 5G `Merlin_5G`（密码沿用上游 `88888888`，国家 CN），与 crysister 源码的 TYFZA1 镜像布局不同，不能互刷。
 - Ruijie RG-X60 Pro · 107m 仅适用于闪存已是 107m 布局的机器（`cat /proc/mtd` 里 ubi 分区的大小是 `06b00000`，即从 0x680000 开始、长 0x6b00000），板名为 `ruijie,rg-x60-pro`。原厂布局的 ubi 只有 63 MiB，放不下本项目的镜像。板名区分不了这两种布局：OpenWrt 官方固件和上游按原厂布局构建的固件与本镜像的板名相同，会不加提示地接受本镜像；该机的 sysupgrade 先删除旧卷再建新卷且不检查体积，刷前务必核对 ubi 分区的大小。构建时会核对内核与 rootfs 之后至少留 8 MiB 可写空间（本镜像约 20 MiB）。已运行 [锐捷官方社区固件](https://github.com/RuijieNetworksCommunity/MT798X-6.6-24.10) 的机器可直接升级：本镜像登记的板名 `ruijie,rg-x60-pro` 与它相同，SPI-NAND 时钟同为 52MHz。刷回该固件时需 `sysupgrade -F`：它的镜像在 107m 布局上放得下，但本固件的检查按板名在归档里找 `sysupgrade-ruijie_rg-x60-pro/CONTROL`，它的归档目录用连字符（`sysupgrade-ruijie-rg-x60-pro`），检查不通过。本镜像只经 sysupgrade 刷入，未做实机验证；从原厂固件首次刷入 OpenWrt 和恢复要拆机接 TTL 进 U-Boot 走 TFTP，见 [OpenWrt 收录该机型时的说明](https://github.com/openwrt/openwrt/commit/3de3c2bdfa6b757a1ac9fa4d9905e0d268d98e5f)，该说明刷入的是原厂布局的 OpenWrt 官方镜像。原厂布局的机器要先改成 107m 布局才能用本项目的镜像；从原厂布局改成 107m 布局的方法，本项目没有资料。
 - `recovery.itb` 是恢复镜像，不是原厂首次刷入包；首次登录请修改默认密码。
 

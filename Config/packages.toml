@@ -1,5 +1,11 @@
 # 插件候选源；由功能组或机型显式引用。仅在上游缺少同名配方时添加。
 
+# 本仓库内置的固件更新组件（与 ZTE 源码的 fwupdate 同源，默认更新地址指向本项目 Releases）。
+[fwupdate]
+feature = "fwupdate"
+mode = "local"
+directories = ["fwupdate", "luci-app-fwupdate"]
+
 # 界面主题
 [maofan]
 repository = "https://github.com/huladabang/luci-theme-maofan.git"

@@ -16,3 +16,6 @@ present = ["honk", "luci-app-honk"]
 
 [features.roaming]
 present = ["usteer", "luci-app-usteer"]
+
+[features.fwupdate]
+present = ["fwupdate", "luci-app-fwupdate", "luci-i18n-fwupdate-zh-cn"]

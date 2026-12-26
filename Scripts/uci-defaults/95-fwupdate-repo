@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-only
+# 将旧版默认的 fwupdate 更新仓库迁移到本项目的 Releases。
+[ -f /etc/config/fwupdate ] || exit 0
+[ "$(uci -q get fwupdate.main.repo)" = 'cnjn/immortalwrt' ] || exit 0
+uci set fwupdate.main.repo='johnnywongxy/7299' || exit 1
+uci commit fwupdate || exit 1
+exit 0

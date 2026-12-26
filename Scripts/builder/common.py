@@ -16,6 +16,7 @@ FIRMWARE_INPUTS = (
     "Scripts/builder/plugins.py", "Scripts/builder/defaults.py", "Scripts/builder/patches.py",
     "Scripts/builder/baseline.py", "Scripts/builder/pipeline.py", "Scripts/builder/sources.py",
     "Scripts/builder/ports.py",
+    "Scripts/Packages",
     "Scripts/compile.sh", "Scripts/install-dependencies.sh",
 )
 

@@ -96,7 +96,8 @@ def prepare(args):
         run("bash", str(private), cwd=tree, env=env)
     adaptations = lock["source"].get("adaptations", [])
     vendor = lock["source"].get("vendor_wireless", False)
-    apply_defaults(tree, lock["defaults"], vendor, lock["source"].get("wireless_defaults"),
+    wireless_defaults = lock["source"].get("wireless_defaults") or lock["profile"].get("wireless_defaults")
+    apply_defaults(tree, lock["defaults"], vendor, wireless_defaults,
                    lock["defaults"].get("wireless", True) and not lock["defaults"].get("wireless_upstream"),
                    project_overlay=True, added=added)
     profile_patches = lock["profile"].get("patches", [])

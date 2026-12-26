@@ -144,6 +144,9 @@ def defaults(profile_id=None, specs=None, values=None, selections=None):
         profile = profiles[profile_id]
         source = specs["sources"][profile["source"]]
         values["hostname"] = profile["hostname"]
+        for key in ("lan_ip", "wifi_password", "wifi_ssid", "wifi_ssid_5g"):
+            if key in profile:
+                values[key] = profile[key]
         profile_config = config_for(profile) if selections is None else selections
         overrides = values.pop('feature_defaults', {})
         values['uci_scripts'] = list(values.get('uci_scripts', []))

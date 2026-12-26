@@ -3,8 +3,11 @@
 # 管理地址
 lan_ip = "192.168.5.254"
 
-# 无线名称
+# 2.4GHz 无线名称
 wifi_ssid = "Merlin"
+
+# 5GHz 无线名称
+wifi_ssid_5g = "Merlin_5G"
 
 # 无线密码
 wifi_password = "1234567"
@@ -34,6 +37,7 @@ root_password_hash = ""
 uci_scripts = [
     "40-net-tune",
     "90-https-listen",
+    "95-fwupdate-repo",
     "999-fixed-ula",
     "999-project-ipv6",
 ]

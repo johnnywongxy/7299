@@ -49,10 +49,96 @@ def ucode_properties(content, start):
     raise ValueError("mac80211 wifi-iface section changed upstream")
 
 
+def band_ssids(values):
+    """Return the default SSID for each radio band."""
+    ssid = values["wifi_ssid"]
+    return {"2g": ssid,
+            "5g": values.get("wifi_ssid_5g", ssid),
+            "6g": ssid}
+
+
+def single_quote(value):
+    if not isinstance(value, str) or any(character in value for character in "\r\n\0"):
+        raise ValueError("Firmware defaults must be single-line strings")
+    return "'" + value.replace("'", "'\\''") + "'"
+
+
+def ucode_band_ssid_expression(values, variable):
+    ssids = band_ssids(values)
+    return "(lc(" + variable + ') == "5g" ? ' + json.dumps(ssids["5g"]) + " : " + json.dumps(ssids["2g"]) + ")"
+
+
+def rewrite_vendor_shell_ssids(content, values):
+    ssids = band_ssids(values)
+    for band, literal in (("2g", "ImmortalWrt-2.4G"), ("5g", "ImmortalWrt-5G")):
+        needle = 'ssid="' + literal + '"'
+        if content.count(needle) != 1:
+            raise ValueError("Vendor shell Wi-Fi " + band + " SSID defaults changed upstream")
+        content = content.replace(needle, "ssid=" + single_quote(ssids[band]))
+    optional = 'ssid="ImmortalWrt-6G"'
+    if optional in content:
+        if content.count(optional) != 1:
+            raise ValueError("Vendor shell Wi-Fi 6g SSID defaults changed upstream")
+        content = content.replace(optional, "ssid=" + single_quote(ssids["6g"]))
+    return content
+
+
+def rewrite_vendor_ucode_ssids(content, values):
+    ssids = band_ssids(values)
+    for band, literal in (("2g", '"ImmortalWrt-2.4G"'), ("5g", '"ImmortalWrt-5G"')):
+        if content.count(literal) != 1:
+            raise ValueError("Vendor Wi-Fi " + band + " SSID defaults changed upstream")
+        content = content.replace(literal, json.dumps(ssids[band]))
+    optional = '"ImmortalWrt-6G"'
+    if optional in content:
+        if content.count(optional) != 1:
+            raise ValueError("Vendor Wi-Fi 6g SSID defaults changed upstream")
+        content = content.replace(optional, json.dumps(ssids["6g"]))
+    return content
+
+
+def rewrite_ucidef_board(tree, values):
+    """Patch the TYFZA1 port's board.d wireless defaults and its HT20 compatibility check."""
+    ssids = band_ssids(values)
+    board = tree / "target/linux/rtl9617c/base-files/etc/board.d/03_wireless"
+    if not board.is_file():
+        raise ValueError("TYFZA1 board wireless defaults are missing")
+    content = board.read_text()
+    for band, literal in (("2g", "TYFZA1-2.4G"), ("5g", "TYFZA1-5G")):
+        pattern = re.compile(
+            r"(?m)^([ \t]*ucidef_set_wireless[ \t]+" + band + r"[ \t]+)'" + re.escape(literal)
+            + r"'([ \t]+\S+[ \t]+)'[^'\n]*'[ \t]*$")
+        content, count = re.subn(
+            pattern,
+            lambda match: (match[1] + single_quote(ssids[band]) + match[2]
+                           + single_quote(values["wifi_password"])),
+            content)
+        if count != 1:
+            raise ValueError("TYFZA1 board Wi-Fi " + band + " defaults changed upstream")
+    board.write_text(content)
+    script = tree / "target/linux/rtl9617c/base-files/etc/uci-defaults/92-tyfza1-wireless-country"
+    if not script.is_file():
+        raise ValueError("TYFZA1 wireless defaults script is missing")
+    content = script.read_text()
+    pattern = re.compile(r"(?m)^([ \t]*)TYFZA1-2\.4G\|PonWRT-2\.4G\)$")
+    content, count = re.subn(
+        pattern,
+        lambda match: match[1] + "TYFZA1-2.4G|PonWRT-2.4G|" + single_quote(ssids["2g"]) + ")",
+        content)
+    if count != 1:
+        raise ValueError("TYFZA1 wireless HT20 compatibility defaults changed upstream")
+    needle = '[ "$key" = 88888888 ]'
+    if content.count(needle) != 1:
+        raise ValueError("TYFZA1 wireless key check changed upstream")
+    content = content.replace(needle, '[ "$key" = ' + single_quote(values["wifi_password"]) + ' ]')
+    script.write_text(content)
+
+
 def rewrite_mac80211_defaults(content, values):
     """Patch OpenWrt's generated Wi-Fi defaults while retaining fail-closed checks."""
     defaults = dict(ssid=values["wifi_ssid"], key=values["wifi_password"],
                     encryption=values["wifi_encryption"], disabled=str(int(values["wifi_disabled"])))
+    ssid_expression = ucode_band_ssid_expression(values, "band_name")
     blocks = list(re.finditer(r"""set_section\(\s*iface\s*,\s*(['"])wifi-iface\1\s*,\s*\{""", content))
     if blocks:
         if len(blocks) != 1:
@@ -67,11 +153,12 @@ def rewrite_mac80211_defaults(content, values):
         if missing := defaults.keys() - fields.keys():
             raise ValueError("mac80211 " + ", ".join(sorted(missing)) + " defaults changed upstream")
         for key, (start, end) in reversed(fields.items()):
-            content = content[:start] + json.dumps(defaults[key]) + content[end:]
+            replacement = ssid_expression if key == "ssid" else json.dumps(defaults[key])
+            content = content[:start] + replacement + content[end:]
     else:
         for key, value in defaults.items():
             pattern = r"^(set \$\{si\}\." + key + r"=).*$"
-            quoted = uci_batch_quote(value)
+            quoted = "'${" + ssid_expression + "}'" if key == "ssid" else uci_batch_quote(value)
             content, count = re.subn(pattern, lambda match: match[1] + quoted, content, flags=re.M)
             if count != 1:
                 raise ValueError("mac80211 " + key + " defaults changed upstream")
@@ -125,32 +212,37 @@ def apply_defaults(tree, values, vendor=False, wireless_defaults=None, wireless=
     generator.write_text(content)
     if wireless and vendor and wireless_defaults == "mtwifi-shell":
         path = tree / "package/mtk/applications/mtwifi-cfg/files/mtwifi.sh"
-        content = path.read_text()
-        for key, value in (("ssid", uci_batch_quote(values["wifi_ssid"])),
-                           ("encryption", uci_batch_quote(values["wifi_encryption"]))):
-            pattern = r"(?m)^([ \t]*set wireless\.default_\$\{dev\}\." + key + r"=).*$"
-            replacement = lambda m: m[1] + value
-            if key == "encryption":
-                def replacement(match):
-                    indent = re.match(r"[ \t]*", match[1])[0]
-                    return (match[1] + value + "\n" + indent + "set wireless.default_${dev}.key=" +
-                            uci_batch_quote(values["wifi_password"]) + "\n" + indent +
-                            "set wireless.default_${dev}.disabled=" + str(int(values["wifi_disabled"])))
-            content, count = re.subn(pattern, replacement, content)
-            if count != 1:
-                raise ValueError("Vendor shell Wi-Fi " + key + " defaults changed upstream")
+        content = rewrite_vendor_shell_ssids(path.read_text(), values)
+        needle = "set wireless.default_${dev}.ssid=${ssid}"
+        if content.count(needle) != 1:
+            raise ValueError("Vendor shell Wi-Fi ssid assignment changed upstream")
+        pattern = r"(?m)^([ \t]*set wireless\.default_\$\{dev\}\.encryption=).*$"
+
+        def replace_encryption(match):
+            indent = re.match(r"[ \t]*", match[1])[0]
+            return (match[1] + uci_batch_quote(values["wifi_encryption"]) + "\n" + indent +
+                    "set wireless.default_${dev}.key=" + uci_batch_quote(values["wifi_password"]) + "\n" + indent +
+                    "set wireless.default_${dev}.disabled=" + str(int(values["wifi_disabled"])))
+        content, count = re.subn(pattern, replace_encryption, content)
+        if count != 1:
+            raise ValueError("Vendor shell Wi-Fi encryption defaults changed upstream")
         path.write_text(content)
     elif wireless and vendor:
         path = tree / "package/mtk/applications/mtwifi-cfg-ucode/files/lib/wifi/mtwifi.uc"
-        content = path.read_text()
-        for anchor, value in ((r'"ssid": defs\.ssid,', '"ssid": ' + json.dumps(values["wifi_ssid"]) + ','),
-                              (r'"encryption": "none"', '"encryption": ' + json.dumps(values["wifi_encryption"]) +
-                               ',\n        "key": ' + json.dumps(values["wifi_password"]) +
-                               ',\n        "disabled": "' + str(int(values["wifi_disabled"])) + '"')):
-            content, count = re.subn(anchor, lambda _: value, content)
-            if count != 1:
-                raise ValueError("Vendor Wi-Fi defaults changed upstream")
+        content = rewrite_vendor_ucode_ssids(path.read_text(), values)
+        if content.count(r'"ssid": defs.ssid,') != 1:
+            raise ValueError("Vendor Wi-Fi ssid defaults changed upstream")
+        content, count = re.subn(
+            r'"encryption": "none"',
+            lambda _: ('"encryption": ' + json.dumps(values["wifi_encryption"])
+                       + ',\n        "key": ' + json.dumps(values["wifi_password"])
+                       + ',\n        "disabled": "' + str(int(values["wifi_disabled"])) + '"'),
+            content)
+        if count != 1:
+            raise ValueError("Vendor Wi-Fi encryption defaults changed upstream")
         path.write_text(content)
+    elif wireless and wireless_defaults == "ucidef-board":
+        rewrite_ucidef_board(tree, values)
     elif wireless:
         path = tree / "package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
         path.write_text(rewrite_mac80211_defaults(path.read_text(), values))

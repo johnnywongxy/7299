@@ -35,10 +35,17 @@ def check(args):
             raise ValueError('Unknown plugin feature: ' + name)
         if not package.get('profiles') and not feature:
             raise ValueError('Missing plugin selector: ' + name)
-        if unknown or package['mode'] not in ('whole', 'nested', 'overlay'):
+        if unknown or package['mode'] not in ('whole', 'nested', 'overlay', 'local'):
             raise ValueError('Invalid plugin configuration: ' + name)
-        if package['mode'] == 'overlay' and (not package.get('directories') or not package.get('packages')):
+        if package['mode'] in ('overlay', 'local') and not package.get('directories'):
+            raise ValueError('Plugin needs directories: ' + name)
+        if package['mode'] == 'overlay' and not package.get('packages'):
             raise ValueError('Feed overlay needs directories and packages: ' + name)
+        if package['mode'] == 'local':
+            for directory in package['directories']:
+                origin = ROOT / 'Scripts/Packages' / directory
+                if not directory or not origin.is_dir() or not (origin / 'Makefile').is_file():
+                    raise ValueError('Missing local recipe: ' + directory)
         linux66_unknown = set(package.get('linux66', {}).get('profiles', [])) - specs['profiles'].keys()
         if linux66_unknown:
             raise ValueError('Invalid linux66 profile in plugin: ' + name)

@@ -293,7 +293,9 @@ def release_notes(lock, identity=None, config_name="Config-*.config", manifest=N
     if values.get("wireless_upstream"):
         notes += "| Wi-Fi | 沿用上游默认 |\n"
     elif values.get("wireless", platform["target"] != "x86"):
-        notes += "| Wi-Fi | `" + values["wifi_ssid"] + "` · `" + values["wifi_password"] + "` |\n"
+        ssid_2g = values["wifi_ssid"]
+        ssid_5g = values.get("wifi_ssid_5g", ssid_2g)
+        notes += "| Wi-Fi | 2.4G `" + ssid_2g + "` · 5G `" + ssid_5g + "` · `" + values["wifi_password"] + "` |\n"
     else:
         notes += "\n本机型无内置无线，不生成热点。\n"
     notes += "\n> 首次登录请修改默认密码。只刷匹配机型与分区的镜像；sysupgrade 不代表适用于原厂首次刷入，勿强刷。\n"

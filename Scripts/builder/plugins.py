@@ -3,7 +3,7 @@ import re
 import shutil
 import tempfile
 
-from .common import SHA
+from .common import ROOT, SHA
 from .sources import checkout, resolve_refs
 
 
@@ -72,7 +72,7 @@ def recipe_plan(lock, tree, index):
               if key.startswith('PACKAGE_') and value in ('y', 'm')} | replace
     candidates = []
     for name, package in lock['packages'].items():
-        if package['mode'] not in ('whole', 'nested'):
+        if package['mode'] not in ('whole', 'nested', 'local'):
             continue
         for directory in package.get('directories', ['.']):
             recipe = package.get('recipe', name) if directory == '.' else Path(directory).name
@@ -87,19 +87,24 @@ def recipe_plan(lock, tree, index):
             if not outputs.intersection(wanted):
                 pending.append((name, directory, recipe, outputs))
                 continue
-            link = replacement_path(tree, index, recipe, outputs, replace)
-            if link is False:
-                missing = (wanted & outputs) - index.keys()
-                if missing:
-                    raise ValueError('Cannot add partial recipe over upstream outputs: ' + ', '.join(sorted(missing)))
-                continue
+            package = lock['packages'].get(name, {})
+            if package.get('mode') == 'local':
+                # Bundled recipes are maintained here and may replace a recipe of
+                # the source tree (ZWRT ships its own fwupdate under package/utils).
+                link = None
+            else:
+                link = replacement_path(tree, index, recipe, outputs, replace)
+                if link is False:
+                    missing = (wanted & outputs) - index.keys()
+                    if missing:
+                        raise ValueError('Cannot add partial recipe over upstream outputs: ' + ', '.join(sorted(missing)))
+                    continue
             if claimed.intersection(outputs) or (link and link in detached):
                 raise ValueError('Conflicting recipe candidates: ' + recipe)
             if link:
                 detached.add(link)
             claimed.update(outputs)
             plan.setdefault(name, []).append((directory, recipe, link))
-            package = lock['packages'].get(name, {})
             wanted.update(package.get('requires', {}).get(recipe, []))
         if len(pending) == len(candidates):
             break
@@ -112,19 +117,31 @@ def recipe_plan(lock, tree, index):
 
 
 def install_recipes(tree, clone, package, entries):
-    parent = tree / ('package/custom' if package['mode'] == 'whole' else 'package')
     for directory, recipe, link in entries:
         origin = clone / directory
         if not origin.resolve().is_relative_to(clone.resolve()) or not (origin / 'Makefile').is_file():
             raise ValueError('Invalid or missing recipe: ' + directory)
-        shutil.copytree(origin, parent / recipe, ignore=shutil.ignore_patterns('.git', '.github'))
+        if package['mode'] == 'whole':
+            parent = tree / 'package/custom'
+        elif package['mode'] == 'local' and (tree / 'package/utils' / recipe).is_dir():
+            # The source already ships this recipe under package/utils (ZWRT);
+            # overwrite it in place so only one recipe provides the package.
+            parent = tree / 'package/utils'
+        elif package['mode'] == 'local':
+            parent = tree / 'package/custom'
+        else:
+            parent = tree / 'package'
+        target = parent / recipe
+        if target.exists():
+            shutil.rmtree(target)
+        shutil.copytree(origin, target, ignore=shutil.ignore_patterns('.git', '.github'))
         if link:
             link.unlink()
 
 
 def plugin_versions(lock, names, resolved):
     refs = {name: (pkg['repository'], pkg.get('branch'), pkg.get('commit'))
-            for name, pkg in lock['packages'].items() if name in names}
+            for name, pkg in lock['packages'].items() if name in names and pkg.get('repository')}
     if refs:
         resolved.update(resolve_refs(refs.values(), resolved))
     return {'commits': {name: resolved[ref] for name, ref in refs.items()}}
@@ -209,7 +226,7 @@ def check_recipe_dependencies(tree, index, added):
     provided = set(index) | {alias for meta in index.values() for alias in meta['provides']}
     for name, meta in sorted(index.items()):
         source = Path(meta['source'])
-        if source.parent.name not in added or source.parent.parent.name not in ('package', 'custom'):
+        if source.parent.name not in added or source.parent.parent.name not in ('package', 'custom', 'utils'):
             continue
         missing = recipe_dependencies(tree / source) - provided
         if missing:
@@ -224,6 +241,9 @@ def integrate(lock, tree, index, overlay=None):
         versions['commits'].update(overlay['commits'])
     for name, entries in plan.items():
         package = lock['packages'][name]
+        if package['mode'] == 'local':
+            install_recipes(tree, ROOT / 'Scripts/Packages', package, entries)
+            continue
         with tempfile.TemporaryDirectory(prefix='owrt-package-') as temporary:
             clone = Path(temporary) / 'source'
             checkout(package['repository'], versions['commits'][name], clone)
