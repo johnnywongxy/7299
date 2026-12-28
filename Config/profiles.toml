@@ -456,7 +456,7 @@ min_data = 0
 
 # 京东云 RE-CS-02 · PPE 有线卸载 + NSS 无线卸载（eMMC 原厂 GPT，A/B 双分区）
 [profiles.jdcloud-re-cs-02]
-release_warning = "仅适用于 JDCloud RE-CS-02（IPQ6010，eMMC，板名 `jdcloud,re-cs-02`）。镜像沿用原厂 GPT 的 A/B 布局：升级时读取 0:BOOTCONFIG 选择当前槽位，把内核写入 0:HLOS（或 0:HLOS_1，上限 6 MiB）、rootfs 写入 rootfs（或 rootfs_1）。已运行 OpenWrt 的机器可在 LuCI 升级；从原厂固件首次刷入请按 OpenWrt 设备页操作，本镜像不是原厂首次刷入包。有线转发由 PPE 硬件卸载，Wi-Fi（IPQ6018 + PCIe QCN9074）数据面由 NSS 核接管；本镜像未做实机验证。"
+release_warning = "仅适用于 JDCloud RE-CS-02（IPQ6010，eMMC，板名 `jdcloud,re-cs-02`）。镜像沿用原厂 GPT 的 A/B 布局：升级时读取 0:BOOTCONFIG 选择当前槽位，把内核写入 0:HLOS（或 0:HLOS_1，上限 6 MiB）、rootfs 写入 rootfs（或 rootfs_1）。已运行 OpenWrt 的机器可在 LuCI 升级；从原厂固件首次刷入请按 OpenWrt 设备页操作，本镜像不是原厂首次刷入包。内核分区只有 6 MiB，放不下带 BTF 的内核，本机型关闭了 BTF（与 OpenWrt 上游一致），依赖 BTF 的 eBPF 程序不可用。有线转发由 PPE 硬件卸载，Wi-Fi（IPQ6018 + PCIe QCN9074）数据面由 NSS 核接管；本镜像未做实机验证。"
 display_name = "JDCloud RE-CS-02"
 hostname = "JDCLOUD-RE-CS-02"
 source = "ppe-nss"
