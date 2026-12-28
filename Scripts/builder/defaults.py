@@ -1,5 +1,7 @@
 import ipaddress
 import json
+import os
+from pathlib import Path
 import re
 import shlex
 import shutil
@@ -166,6 +168,169 @@ def rewrite_ucidef_board(tree, values):
     script.write_text(content)
 
 
+def rewrite_mac80211_width(content, values):
+    width_5g = int(values.get("wifi_5g_width", 80))
+    if width_5g not in (80, 160):
+        raise ValueError("wifi_5g_width must be 80 or 160")
+    # Upstream indents with tabs; tolerate any whitespace so a re-indent cannot
+    # silently disable the 5G width cap.
+    width_pattern = re.compile(r"(?m)^([ \t]*)else if \(width > 80\)\n[ \t]*width = 80;")
+    width_match = width_pattern.search(content)
+    if not width_match or len(width_pattern.findall(content)) != 1:
+        raise ValueError("mac80211 channel width defaults changed upstream")
+    indent = width_match[1]
+    body_indent = re.match(r"[ \t]*", width_match[0].split("\n", 1)[1])[0]
+    width_override = (
+        indent + 'else if (band_name == "5G" && width > ' + str(width_5g) + ")\n"
+        + body_indent + "width = " + str(width_5g) + ";\n"
+        + width_match[0].replace("width > 80", 'band_name != "5G" && width > 80', 1)
+    )
+    return content[:width_match.start()] + width_override + content[width_match.end():]
+
+
+# Each must appear exactly once in a wifi-scripts mac80211.uc that takes the country,
+# the SSID and the key from board data (wlan.defaults in /etc/board.json).
+BOARD_DEFAULTS_ANCHORS = {
+    "wireless defaults lookup": r"defaults = wlan\.defaults\.ssids\?\.\[band_name\]\?\.ssid \? wlan\.defaults\.ssids\?\.\[band_name\] : wlan\.defaults\.ssids\?\.all;",
+    "country lookup": r"country = wlan\.defaults\.country;",
+    "no-country guard": r"if \(!country && band_name != '2g'\)\n[ \t]*defaults = null;",
+    "country line": r"(?m)^set \$\{s\}\.country='\$\{country \|\| ''\}'$",
+    "ssid line": r"(?m)^set \$\{si\}\.ssid='\$\{defaults\?\.ssid \|\| \"OpenWrt\"\}'$",
+    "encryption line": r"(?m)^set \$\{si\}\.encryption='\$\{defaults\?\.encryption \|\| encryption\}'$",
+    "key line": r"(?m)^set \$\{si\}\.key='\$\{defaults\?\.key \|\| \"\"\}'$",
+    "disabled line": r"(?m)^set \$\{si\}\.disabled='\$\{defaults \? 0 : 1\}'$",
+}
+COUNTRY_FALLBACK = re.compile(
+    r"\b(?P<variable>\w*country)\s*\|\|\s*(?P<quote>['\"])(?P<fallback>[A-Z0-9]{2})(?P=quote)"
+)
+WIFI_IFACE_BLOCK = re.compile(r"""set_section\(\s*iface\s*,\s*(['"])wifi-iface\1\s*,\s*\{""")
+
+
+def uses_board_defaults(content):
+    """Tell OpenWrt main's wifi-scripts from ImmortalWrt-style scripts of the same shape."""
+    # ImmortalWrt-style scripts spell the interface defaults as a property block;
+    # ZWRT's template-style script falls back to a default country. OpenWrt main
+    # does neither and reads everything from board data.
+    return not WIFI_IFACE_BLOCK.search(content) and not COUNTRY_FALLBACK.search(content)
+
+
+def rewrite_mac80211_board_defaults(content, values):
+    """Patch the wifi-scripts that take their defaults from board data.
+
+    OpenWrt main's script has no default country, SSID or key: without board data
+    every radio gets an empty country and a disabled interface. The project's
+    values go in through the board data (see board_wireless_script); only the
+    interface state and the 5G width cap are written into the script.
+    """
+    for name, pattern in BOARD_DEFAULTS_ANCHORS.items():
+        if len(re.findall(pattern, content)) != 1:
+            raise ValueError("mac80211 " + name + " changed upstream")
+    # `defaults` is null for a band without an entry in the board data, for example
+    # 6 GHz. Upstream keeps such an interface disabled, and so does this line.
+    disabled = str(int(values["wifi_disabled"]))
+    content = re.sub(BOARD_DEFAULTS_ANCHORS["disabled line"],
+                     lambda match: match[0].replace("defaults ? 0 : 1", "defaults ? " + disabled + " : 1"),
+                     content)
+    return rewrite_mac80211_width(content, values)
+
+
+def board_wireless_values(values):
+    """Return the per-band SSIDs, the encryption and the key for the board data, after checking them."""
+    # The script prints these values inside single quotes and UCI has no escape
+    # for a single quote inside them, so one in a value would break the whole batch.
+    ssids = band_ssids(values)
+    for name, value in (("wifi_ssid", ssids["2g"]), ("wifi_ssid_5g", ssids["5g"]),
+                        ("wifi_password", values["wifi_password"]), ("wifi_encryption", values["wifi_encryption"])):
+        if "'" in value:
+            raise ValueError(name + " must not contain a single quote")
+    return ssids
+
+
+def board_wireless_script(values):
+    """Return a board.d script that feeds the project's Wi-Fi defaults to OpenWrt's wifi-scripts."""
+    ssids = board_wireless_values(values)
+    lines = [
+        "#!/bin/sh",
+        "# Project Wi-Fi defaults for the OpenWrt wifi-scripts that read them from board data.",
+        "# Without board data every radio comes up without a country and disabled.",
+        ". /lib/functions/uci-defaults.sh",
+        "",
+        "board_config_update",
+        "ucidef_set_country " + single_quote(wireless_country(values)),
+    ]
+    # No 6 GHz entry: WPA2-PSK is not allowed there and the interfaces stay disabled.
+    for band in ("2g", "5g"):
+        lines.append("ucidef_set_wireless " + band + " " + single_quote(ssids[band]) + " "
+                     + single_quote(values["wifi_encryption"]) + " " + single_quote(values["wifi_password"]))
+    lines += ["board_config_flush", "", "exit 0", ""]
+    return "\n".join(lines)
+
+
+BOARD_WIRELESS_NAME = "zz-project-wireless"
+# Upstream guards these calls, as in `[ -f "$x" ] && ucidef_set_wireless all ...`.
+BOARD_WIRELESS_SETTINGS = re.compile(r"\bucidef_set_(?:country|wireless)\b")
+# A recipe may install a file under /etc/board.d under another name, as uboot-envtools
+# does with uboot-envtools/files/fw_defaults -> /etc/board.d/05_fw_defaults.
+BOARD_INSTALL = re.compile(r"\$\(1\)/etc/board\.d/([A-Za-z0-9_.+-]+)")
+
+
+def later_board_files(tree):
+    """Yield (name, sources) for every board.d file a target, a package or a feed may
+    install after the project's own, with the files that show whether it sets Wi-Fi defaults.
+
+    Covered: files kept in an etc/board.d directory, and files a Makefile installs there
+    under a fixed name written as $(1)/etc/board.d/<name>. A name assembled from variables
+    is not seen.
+    """
+    later = BOARD_WIRELESS_NAME.encode()
+    for base in (tree / "target/linux", tree / "package", tree / "feeds"):
+        if not base.is_dir():
+            continue
+        # Do not follow links: package/feeds/<name> is a link to feeds/<name>, walked there.
+        for current, directories, names in os.walk(base, followlinks=False):
+            directories[:] = [name for name in directories if name != ".git"]
+            folder = Path(current)
+            if folder.as_posix().endswith(("base-files/etc/board.d", "files/etc/board.d")):
+                for name in names:
+                    if name.encode() >= later and (folder / name).is_file():
+                        yield name, [folder / name]
+            elif "Makefile" in names:
+                for name in BOARD_INSTALL.findall((folder / "Makefile").read_text(errors="replace")):
+                    if name.encode() >= later:
+                        yield name, [path for path in folder.rglob("*") if path.is_file()]
+
+
+def write_board_wireless(tree, values):
+    """Add the project's Wi-Fi defaults as a board.d file that runs after the source's own."""
+    # board_detect sources /etc/board.d/* in byte order and a later file replaces
+    # an earlier value, so the name has to sort after every file a package or a
+    # target may install there, such as uboot-envtools' 05_fw_defaults.
+    target = tree / "files/etc/board.d" / BOARD_WIRELESS_NAME
+    if target.exists() or target.is_symlink():
+        raise ValueError("Project Wi-Fi defaults path is occupied: " + str(target))
+    content = board_wireless_script(values)
+    for name, sources in later_board_files(tree):
+        for path in sources:
+            if BOARD_WIRELESS_SETTINGS.search(path.read_text(errors="replace")):
+                raise ValueError("A board.d file would override the project Wi-Fi defaults: "
+                                 "/etc/board.d/" + name + " (from " + str(path) + ")")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(content)
+    target.chmod(0o755)
+
+
+def apply_wireless_defaults(tree, values):
+    """Write the project's Wi-Fi defaults into a tree's wifi-scripts, checking every anchor first."""
+    path = tree / "package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
+    original = path.read_text()
+    if uses_board_defaults(original):
+        content = rewrite_mac80211_board_defaults(original, values)
+        write_board_wireless(tree, values)
+    else:
+        content = rewrite_mac80211_defaults(original, values)
+    path.write_text(content)
+
+
 def rewrite_mac80211_defaults(content, values):
     """Patch OpenWrt's generated Wi-Fi defaults while retaining fail-closed checks."""
     defaults = dict(ssid=values["wifi_ssid"], key=values["wifi_password"],
@@ -194,34 +359,15 @@ def rewrite_mac80211_defaults(content, values):
             content, count = re.subn(pattern, lambda match: match[1] + quoted, content, flags=re.M)
             if count != 1:
                 raise ValueError("mac80211 " + key + " defaults changed upstream")
-    width_5g = int(values.get("wifi_5g_width", 80))
-    if width_5g not in (80, 160):
-        raise ValueError("wifi_5g_width must be 80 or 160")
-    # Upstream indents with tabs; tolerate any whitespace so a re-indent cannot
-    # silently disable the 5G width cap.
-    width_pattern = re.compile(r"(?m)^([ \t]*)else if \(width > 80\)\n[ \t]*width = 80;")
-    width_match = width_pattern.search(content)
-    if not width_match or len(width_pattern.findall(content)) != 1:
-        raise ValueError("mac80211 channel width defaults changed upstream")
-    indent = width_match[1]
-    body_indent = re.match(r"[ \t]*", width_match[0].split("\n", 1)[1])[0]
-    width_override = (
-        indent + 'else if (band_name == "5G" && width > ' + str(width_5g) + ")\n"
-        + body_indent + "width = " + str(width_5g) + ";\n"
-        + width_match[0].replace("width > 80", 'band_name != "5G" && width > 80', 1)
-    )
-    content = content[:width_match.start()] + width_override + content[width_match.end():]
+    content = rewrite_mac80211_width(content, values)
     country = wireless_country(values)
     # Accept both `country || 'US'` and the newer `uc(configured_country || 'US')`.
     # ZWRT uses a double-quoted fallback, while VIKINGYFY uses single quotes.
     # The fallback variable is `country` in old wifi-scripts and
     # `configured_country` in current ones; accept any identifier ending in it.
-    country_pattern = re.compile(
-        r"\b(?P<variable>\w*country)\s*\|\|\s*(?P<quote>['\"])(?P<fallback>[A-Z0-9]{2})(?P=quote)"
-    )
-    if len(country_pattern.findall(content)) != 1:
+    if len(COUNTRY_FALLBACK.findall(content)) != 1:
         raise ValueError("mac80211 country fallback changed upstream")
-    content = country_pattern.sub(
+    content = COUNTRY_FALLBACK.sub(
         lambda match: match["variable"] + " || " + match["quote"] + country + match["quote"],
         content,
     )
@@ -276,8 +422,7 @@ def apply_defaults(tree, values, vendor=False, wireless_defaults=None, wireless=
     elif wireless and wireless_defaults == "ucidef-board":
         rewrite_ucidef_board(tree, values)
     elif wireless:
-        path = tree / "package/network/config/wifi-scripts/files/lib/wifi/mac80211.uc"
-        path.write_text(rewrite_mac80211_defaults(path.read_text(), values))
+        apply_wireless_defaults(tree, values)
     overlay = tree / "files/etc/uci-defaults"
     if project_overlay:
         overlay.mkdir(parents=True, exist_ok=True)

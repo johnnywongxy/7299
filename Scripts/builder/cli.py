@@ -10,7 +10,7 @@ from .fingerprints import ci_hash
 from .config import compression_profile, config_for, profile_platform
 from .pipeline import prepare
 from .planner import plan
-from .sources import checkout_locked
+from .sources import checkout_locked, parse_feeds
 
 
 EXECUTABLE_PATHS = (
@@ -75,6 +75,14 @@ def check(args):
         linux66_unknown = set(package.get('linux66', {}).get('profiles', [])) - specs['profiles'].keys()
         if linux66_unknown:
             raise ValueError('Invalid linux66 profile in plugin: ' + name)
+    for name, source in specs['sources'].items():
+        extra = source.get('extra_feeds', [])
+        if not isinstance(extra, list) or not all(isinstance(line, str) for line in extra):
+            raise ValueError('extra_feeds must be a list of feed lines: ' + name)
+        try:
+            parse_feeds('\n'.join(extra))
+        except ValueError as error:
+            raise ValueError(name + ': extra_feeds: ' + str(error)) from None
     for name, profile in specs['profiles'].items():
         source = specs['sources'][profile['source']]
         config = config_for(profile)
@@ -86,7 +94,7 @@ def check(args):
         # An image check that cannot run has to fail here, not after the build.
         if profile.get('image_check') not in (None,) + IMAGE_CHECKS:
             raise ValueError(name + ': unknown image check: ' + str(profile['image_check']))
-        if profile.get('image_check') == 'ubi-space':
+        if profile.get('image_check') in ('ubi-space', 'ubi-kernel'):
             try:
                 image_space(profile.get('ubi_space'))
             except ValueError as error:

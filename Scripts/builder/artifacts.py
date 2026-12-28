@@ -109,7 +109,7 @@ def validate_mtk_sysupgrade(path):
         raise ValueError("MTK wireless files missing from image: " + ", ".join(missing))
 
 
-IMAGE_CHECKS = ('fit-pair', 'emmc-fit', 'mtwifi-sysupgrade', 'ubi-space')
+IMAGE_CHECKS = ('fit-pair', 'emmc-fit', 'mtwifi-sysupgrade', 'ubi-space', 'ubi-kernel')
 # What UBI keeps for itself: the volume table (2), wear levelling (1), erase
 # block accounting (1) and the fastmap anchors (2), one eraseblock each on the
 # 128 KiB-block flash used here.
@@ -169,6 +169,39 @@ def validate_ubi_space(path, space):
     print("UBI space verified: kernel and rootfs take %d of %d blocks; rootfs_data gets %d bytes "
           "(at least %d required)" % (blocks, space["free_blocks"], data, space["min_data"]))
     return data
+
+
+def validate_ubi_kernel(path, space):
+    """Refuse an image whose kernel does not fit its own UBI partition.
+
+    A board with the OpenWrt expanded layout, such as the Xiaomi AX3600, keeps
+    the kernel and the rootfs in two separate UBI partitions. sysupgrade writes
+    the kernel volume before it touches the rootfs, and nothing checks the size,
+    so a kernel over the limit leaves a device that no longer boots.
+    Returns how many bytes the kernel volume leaves free in its partition.
+    """
+    space = image_space(space)
+    try:
+        with tarfile.open(path) as archive:
+            members = {}
+            for member in archive:
+                if member.isfile() and member.name.endswith(("/kernel", "/root")):
+                    members.setdefault(member.name.rsplit("/", 1)[1], []).append(member.size)
+    except (tarfile.TarError, OSError) as error:
+        raise ValueError('Not a sysupgrade archive: ' + str(error)) from None
+    for name in ("kernel", "root"):
+        found = members.get(name, [])
+        if len(found) != 1 or found[0] <= 0:
+            raise ValueError("Expected one non-empty %s member in the sysupgrade archive" % name)
+    # The kernel becomes one static UBI volume rounded up to whole eraseblocks.
+    blocks = -(-members["kernel"][0] // space["leb"])
+    limit = space["free_blocks"] * space["leb"]
+    if blocks > space["free_blocks"]:
+        raise ValueError("Kernel takes %d of %d UBI blocks in its %d-byte partition; %d bytes at most"
+                         % (blocks, space["free_blocks"], space["partition"], limit))
+    print("UBI kernel verified: %d bytes take %d of %d blocks in the kernel partition; %d bytes free"
+          % (members["kernel"][0], blocks, space["free_blocks"], limit - blocks * space["leb"]))
+    return limit - blocks * space["leb"]
 
 
 REQUIREMENT_NAME = re.compile(r'^[A-Za-z0-9_.+-]+$')
@@ -365,6 +398,8 @@ def collect(args):
             validate_jdcloud_sysupgrade(sysupgrades[0], tree, profile.get('kernel_compression', 'lzma'))
         elif check == 'mtwifi-sysupgrade':
             validate_mtk_sysupgrade(sysupgrades[0])
+        elif check == 'ubi-kernel':
+            validate_ubi_kernel(sysupgrades[0], profile.get('ubi_space'))
         else:
             validate_ubi_space(sysupgrades[0], profile.get('ubi_space'))
     elif check is not None:

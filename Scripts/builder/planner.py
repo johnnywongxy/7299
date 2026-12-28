@@ -104,7 +104,13 @@ def plan(args):
             if source.get("port_layer"):
                 return layer_source(source, commit, raw)
             content = request(raw + "feeds.conf.default").decode()
-            return {**source, "commit": commit, "feeds": parse_feeds(content)}
+            feeds = parse_feeds(content)
+            # A source may add feeds, or stand in for one of its own, for example a
+            # feed holding firmware that the tree's packages depend on.
+            extra = parse_feeds("\n".join(source.get("extra_feeds", [])))
+            names = {feed["name"] for feed in extra}
+            return {**source, "commit": commit,
+                    "feeds": [feed for feed in feeds if feed["name"] not in names] + extra}
 
         with concurrent.futures.ThreadPoolExecutor(max_workers=NETWORK_WORKERS) as pool:
             sources = dict(zip(source_refs, pool.map(load_source, source_refs)))
