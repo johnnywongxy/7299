@@ -99,6 +99,10 @@ def check(args):
                 image_space(profile.get('ubi_space'))
             except ValueError as error:
                 raise ValueError(name + ': ' + str(error)) from None
+        if profile.get('image_check') == 'emmc-kernel':
+            slot = profile.get('kernel_slot')
+            if type(slot) is not int or slot <= 0:
+                raise ValueError(name + ': emmc-kernel needs kernel_slot: the kernel partition size in whole bytes')
         print(name, source['branch'], profile_platform(profile)['device'], len(config), 'settings')
 
 

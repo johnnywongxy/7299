@@ -469,3 +469,7 @@ patches = [
 # 与 Xiaomi AX3600 相同：dnsmasq 被 dnsmasq-full 取代，libustream-mbedtls 被 luci-ssl-openssl 取代。
 remove = ["dnsmasq", "libustream-mbedtls"]
 protect = ["kmod-nss-wifi-drv", "nss-firmware", "qca-ppe-qos", "ppe-help"]
+# 原厂 GPT 的内核分区（0:HLOS / 0:HLOS_1）是 6144k，与上游、OpenWrt 官方和 LEDE 的配方一致。
+# 升级时 emmc_upgrade_tar() 用 dd 直接写分区、不比较体积，内核超限会被悄悄截断，所以收集阶段核对。
+image_check = "emmc-kernel"
+kernel_slot = 6291456

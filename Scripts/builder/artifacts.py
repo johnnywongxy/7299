@@ -81,6 +81,28 @@ def validate_jdcloud_sysupgrade(path, tree, compression="lzma"):
     print(f"RE-CS-06 FIT kernel verified: {size} / {limit} bytes; {compression.upper()}")
 
 
+def validate_emmc_kernel(path, slot):
+    """Refuse a sysupgrade image whose kernel does not fit the board's kernel partition.
+
+    emmc_upgrade_tar() writes the kernel straight into the partition device with dd
+    and never compares sizes, so a kernel that is too large is cut off silently and
+    the board no longer boots. `slot` is the partition size in bytes.
+    """
+    if type(slot) is not int or slot <= 0:
+        raise ValueError('emmc-kernel needs kernel_slot: the kernel partition size in whole bytes')
+    try:
+        with tarfile.open(path) as archive:
+            kernels = [member.size for member in archive if member.isfile() and member.name.endswith("/kernel")]
+    except (tarfile.TarError, OSError) as error:
+        raise ValueError('Not a sysupgrade archive: ' + str(error)) from None
+    if len(kernels) != 1:
+        raise ValueError('Expected one kernel member in the sysupgrade archive')
+    size = kernels[0]
+    if not 0 < size <= slot:
+        raise ValueError('Kernel takes %d bytes; the kernel partition holds %d' % (size, slot))
+    print('Kernel partition verified: %d of %d bytes; %d bytes free' % (size, slot, slot - size))
+
+
 def validate_mtk_sysupgrade(path):
     # Inspect the actual SquashFS, not just Kconfig or the package manifest.
     with tempfile.TemporaryDirectory(prefix="owrt-image-check-") as temporary:
@@ -109,7 +131,7 @@ def validate_mtk_sysupgrade(path):
         raise ValueError("MTK wireless files missing from image: " + ", ".join(missing))
 
 
-IMAGE_CHECKS = ('fit-pair', 'emmc-fit', 'mtwifi-sysupgrade', 'ubi-space', 'ubi-kernel')
+IMAGE_CHECKS = ('fit-pair', 'emmc-fit', 'emmc-kernel', 'mtwifi-sysupgrade', 'ubi-space', 'ubi-kernel')
 # What UBI keeps for itself: the volume table (2), wear levelling (1), erase
 # block accounting (1) and the fastmap anchors (2), one eraseblock each on the
 # 128 KiB-block flash used here.
@@ -390,12 +412,14 @@ def collect(args):
     fit_images = None
     if check == 'fit-pair':
         fit_images = fit_device_images(target, platform, profile['display_name'])
-    elif check in ('emmc-fit', 'mtwifi-sysupgrade', 'ubi-space'):
+    elif check in ('emmc-fit', 'emmc-kernel', 'mtwifi-sysupgrade', 'ubi-space', 'ubi-kernel'):
         sysupgrades = list(target.glob('*' + platform['device'] + '*sysupgrade*.bin'))
         if len(sysupgrades) != 1:
             raise ValueError('Expected one sysupgrade image for ' + lock['profile_id'])
         if check == 'emmc-fit':
             validate_jdcloud_sysupgrade(sysupgrades[0], tree, profile.get('kernel_compression', 'lzma'))
+        elif check == 'emmc-kernel':
+            validate_emmc_kernel(sysupgrades[0], profile.get('kernel_slot'))
         elif check == 'mtwifi-sysupgrade':
             validate_mtk_sysupgrade(sysupgrades[0])
         elif check == 'ubi-kernel':
