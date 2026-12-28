@@ -6,6 +6,14 @@ feature = "fwupdate"
 mode = "local"
 directories = ["fwupdate", "luci-app-fwupdate"]
 
+# PPE 硬件 QoS 的 LuCI 页面，仅 ppe-nss 源码的机型使用。
+# 上游 JuliusBairaktaris/luci 的这个应用只比 openwrt/luci 多这 4 个文件，且落后上游三百多个提交；
+# 这里只取该应用，不替换 luci feed。
+[ppe-qos]
+feature = "ppe-nss"
+mode = "local"
+directories = ["luci-app-qca-ppe-qos"]
+
 # 界面主题
 [maofan]
 repository = "https://github.com/huladabang/luci-theme-maofan.git"
@@ -61,47 +69,48 @@ mode = "overlay"
 directories = ["lang/golang", "net/sing-box", "net/geoview", "net/adguardhome", "libs/libcronet"]
 packages = ["golang", "sing-box", "geoview", "adguardhome", "libcronet"]
 
-# 官方 OpenWrt feed 没有下面这些配方，仅 TYFZA1 从 ImmortalWrt 取；构建系统对依赖缺失的包不报错，
+# 官方 OpenWrt feed 没有下面这些配方，TYFZA1 与两个 ppe-nss 机型从 ImmortalWrt 取；构建系统对依赖缺失的包不报错，
 # 所以 PassWall 的运行依赖和下面两个功能用的包都要在这里列出并在机型配置里选中。
+# 这些机型还要在 profiles.toml 里声明下面两个 include 路径补丁。
 [chinadns-ng]
 repository = "https://github.com/immortalwrt/packages.git"
 branch = "master"
-profiles = ["tianyi-tyfza1"]
+profiles = ["tianyi-tyfza1", "xiaomi-ax3600", "jdcloud-re-cs-02"]
 mode = "whole"
 directories = ["net/chinadns-ng"]
 
 [dns2socks]
 repository = "https://github.com/immortalwrt/packages.git"
 branch = "master"
-profiles = ["tianyi-tyfza1"]
+profiles = ["tianyi-tyfza1", "xiaomi-ax3600", "jdcloud-re-cs-02"]
 mode = "whole"
 directories = ["net/dns2socks"]
 
 [tcping]
 repository = "https://github.com/immortalwrt/packages.git"
 branch = "master"
-profiles = ["tianyi-tyfza1"]
+profiles = ["tianyi-tyfza1", "xiaomi-ax3600", "jdcloud-re-cs-02"]
 mode = "whole"
 directories = ["net/tcping"]
 
 [geoview]
 repository = "https://github.com/immortalwrt/packages.git"
 branch = "master"
-profiles = ["tianyi-tyfza1"]
+profiles = ["tianyi-tyfza1", "xiaomi-ax3600", "jdcloud-re-cs-02"]
 mode = "whole"
 directories = ["net/geoview"]
 
 [vlmcsd]
 repository = "https://github.com/immortalwrt/packages.git"
 branch = "master"
-profiles = ["tianyi-tyfza1"]
+profiles = ["tianyi-tyfza1", "xiaomi-ax3600", "jdcloud-re-cs-02"]
 mode = "whole"
 directories = ["net/vlmcsd"]
 
 [luci-app-vlmcsd]
 repository = "https://github.com/immortalwrt/luci.git"
 branch = "master"
-profiles = ["tianyi-tyfza1"]
+profiles = ["tianyi-tyfza1", "xiaomi-ax3600", "jdcloud-re-cs-02"]
 mode = "nested"
 directories = ["applications/luci-app-vlmcsd"]
 

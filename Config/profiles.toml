@@ -51,6 +51,17 @@ branch = "main"
 # 该仓库是叠在 openwrt/openwrt 固定提交上的移植层，构建前按其 sources.lock.json 物化为可构建的树。
 port_layer = "ponwrt-tyfza1"
 
+[sources.ppe-nss]
+# OpenWrt main + Linux 7.3，IPQ807x / IPQ60xx 的 PPE 有线卸载与 NSS 无线卸载。
+# 该树的 ustream-ssl 是 git 源配方（已固定提交与哈希），不需要本项目为发布包源准备的写入修复。
+adaptations = ["rust-host", "luci-version"]
+repository = "https://github.com/JuliusBairaktaris/openwrt-ppe-nss.git"
+branch = "ppe-nss"
+# kmod-nss-wifi-drv 依赖的 NSS 固件（nss-firmware）不在这棵树里，由作者的 feed 提供。
+extra_feeds = [
+  "src-git nss https://github.com/JuliusBairaktaris/nss-packages.git;ppe-nss",
+]
+
 # 7DR7299 开源版
 [profiles.7dr7299-mt76]
 release_warning = "仅适用于 TP-Link TL-7DR7299 v1。MT76 / MTK 的引导器及分区布局需分别核对，不保证直接互刷。sysupgrade.itb 用于匹配布局的 OpenWrt 升级；recovery.itb 为恢复镜像，不是原厂首次刷入包；不发布引导器。"
@@ -408,3 +419,53 @@ erase_block = 131072
 page = 2048
 # 可写数据卷（rootfs_data）至少 8 MiB。
 min_data = 8388608
+
+# 小米 AX3600 闭源 NSS 无线 · PPE 有线卸载（OpenWrt U-Boot expand 布局）
+[profiles.xiaomi-ax3600]
+release_warning = "仅适用于闪存已是 expand 布局（ubootmod / 大分区）的 Xiaomi AX3600（IPQ8071，256 MiB SPI-NAND，板名 `xiaomi,ax3600`）：内核在独立的 ubi_kernel 分区（0x0a00000，35.75 MiB），rootfs 分区从 0x2dc0000 起直到闪存末尾（210.25 MiB），两者都是 UBI。这也是 OpenWrt 官方当前为该机型采用的布局，运行较新的 OpenWrt 官方固件的机器可以直接 sysupgrade。原厂分区布局与旧 OpenWrt stock 布局（rootfs 与 rootfs_data 共用较小的 UBI）的机器不要直接 sysupgrade 本镜像：三种布局的板名相同，固件会不加提示地接受，而升级过程不检查现有布局。这类机器请先用 initramfs-factory.ubi 启动，由它把这两个分区 ubiformat 成新布局（U-Boot 及其环境变量在 0x0a00000 之前，不受影响），再刷 sysupgrade.bin；该转换会清空原有配置。从原厂固件首次刷 OpenWrt 请按 OpenWrt 设备页操作，本镜像不是原厂首次刷入包。有线转发与 NAT 由 PPE 硬件卸载（首次启动即开启），Wi-Fi 数据面由 NSS 核接管；本镜像未做实机验证。"
+display_name = "Xiaomi AX3600 · NSS"
+hostname = "XIAOMI-AX3600"
+source = "ppe-nss"
+config = "Config/devices/XIAOMI-AX3600.config"
+# 路由、NAT、PPPoE、VLAN、桥接在 PPE；Wi-Fi 数据面在 NSS 核。roaming 的 batman-adv 与 usteer 不接入 NSS 数据面，不随本特性组启用。
+features = ["zh-cn", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate", "ppe-nss", "bbr"]
+# 这棵树及其 feed 里没有 PassWall 的运行依赖和 KMS，从 ImmortalWrt 取（见 packages.toml）。
+# ImmortalWrt 的 LuCI 与 Go 配方按 feed 目录结构引用 luci.mk / golang-package.mk；本项目把插件装在 package/ 下，改为按 TOPDIR 引用。
+patches = [
+  "Scripts/Patches/ponwrt-tyfza1-vlmcsd-luci-include.patch",
+  "Scripts/Patches/ponwrt-tyfza1-geoview-golang-include.patch",
+]
+# OpenWrt 官方源码的默认项与本项目替换后的不同：dnsmasq 由 PassWall 依赖的 dnsmasq-full 取代，
+# libustream-mbedtls 由界面特性组的 luci-ssl-openssl（libustream-openssl）取代。
+remove = ["dnsmasq", "libustream-mbedtls"]
+# 闭源 NSS 无线驱动及其固件必须进入镜像；发布前按包清单逐项核对。
+# PPE 交换机驱动在这两个平台上内建于内核（CONFIG_QCOM_80211AX_PPE=y），没有对应的软件包。
+protect = ["kmod-nss-wifi-drv", "nss-firmware", "qca-ppe-qos", "ppe-help"]
+image_check = "ubi-kernel"
+
+# ubi_kernel 分区：0x0a00000 起 0x23c0000（35.75 MiB，286 个 128 KiB 擦除块）；整片闪存 256 MiB（2048 块）。
+# UBI 按整片闪存预留坏块（每 1024 块 20 块，共 40 块）并自留 6 块，内核卷可用 240 块 × 126976 字节，上限 30474240 字节。
+# sysupgrade 先写内核卷且不检查体积，内核超限会导致无法启动，所以收集阶段核对。
+[profiles.xiaomi-ax3600.ubi_space]
+partition = 37486592
+flash = 268435456
+erase_block = 131072
+page = 2048
+# 内核分区不放数据卷。
+min_data = 0
+
+# 京东云 RE-CS-02 · PPE 有线卸载 + NSS 无线卸载（eMMC 原厂 GPT，A/B 双分区）
+[profiles.jdcloud-re-cs-02]
+release_warning = "仅适用于 JDCloud RE-CS-02（IPQ6010，eMMC，板名 `jdcloud,re-cs-02`）。镜像沿用原厂 GPT 的 A/B 布局：升级时读取 0:BOOTCONFIG 选择当前槽位，把内核写入 0:HLOS（或 0:HLOS_1，上限 6 MiB）、rootfs 写入 rootfs（或 rootfs_1）。已运行 OpenWrt 的机器可在 LuCI 升级；从原厂固件首次刷入请按 OpenWrt 设备页操作，本镜像不是原厂首次刷入包。有线转发由 PPE 硬件卸载，Wi-Fi（IPQ6018 + PCIe QCN9074）数据面由 NSS 核接管；本镜像未做实机验证。"
+display_name = "JDCloud RE-CS-02"
+hostname = "JDCLOUD-RE-CS-02"
+source = "ppe-nss"
+config = "Config/devices/JDCLOUD-RE-CS-02.config"
+features = ["zh-cn", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate", "ppe-nss", "bbr"]
+patches = [
+  "Scripts/Patches/ponwrt-tyfza1-vlmcsd-luci-include.patch",
+  "Scripts/Patches/ponwrt-tyfza1-geoview-golang-include.patch",
+]
+# 与 Xiaomi AX3600 相同：dnsmasq 被 dnsmasq-full 取代，libustream-mbedtls 被 luci-ssl-openssl 取代。
+remove = ["dnsmasq", "libustream-mbedtls"]
+protect = ["kmod-nss-wifi-drv", "nss-firmware", "qca-ppe-qos", "ppe-help"]
