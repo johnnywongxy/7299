@@ -4,10 +4,10 @@
   * Canonical ZX279132 Reference Device Tree for ZTE ZXHN G7615 V1
   * (CU/CT/CMCC & CMCC FTTR HX5-FM1Pro, project-132SG)
   *
-- * Verified against Syzygy M6.16-OPEN U-Boot (prod-single-104), OEM CU
-+ * Verified against Syzygy M6.16-OPEN U-Boot (zwrt-full preset: 12 MiB FIT
+- * Verified against Syzygy M6.16/M6.19-OPEN U-Boot (prod-single-104), OEM CU
++ * Verified against Syzygy M6.16/M6.19-OPEN U-Boot (zwrt-full preset: 12 MiB FIT
 + * kernel + 229 MiB shared UBI), OEM CU
-  * (V2.0.5P1N11, vid=57) + CT (V2.0.0P1N55, vid=91/141) SPI-NAND backups, and
+  * (V2.0.5P1N11, vid=57) + CT (V2.0.0P1N51/P1N55, vid=91/105/141) SPI-NAND backups, and
   * CMCC G7615 / FTTR HX5-FM1Pro (vid=155) board GPIO & pinmux tables:
   *  - SoC:      ZTE ZXIC ZX279132 (28nm 4x Cortex-A53 @ 250..1100 MHz, pvt@600100)
 @@ -11,12 +12,12 @@
