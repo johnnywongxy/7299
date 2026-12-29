@@ -96,7 +96,7 @@ NET_SCH_BPF = "y"
 
 # 7DR7299 闭源版
 [profiles.7dr7299-mtk]
-release_warning = "仅适用于 TP-Link TL-7DR7299 v1。MT76 / MTK 的引导器及分区布局需分别核对，不保证直接互刷。sysupgrade.itb 用于匹配布局的 OpenWrt 升级；recovery.itb 为恢复镜像，不是原厂首次刷入包；不发布引导器。闭源版不集成 Mesh / usteer；HNAT / WARP 相关功能使用前需验证兼容性。"
+release_warning = "仅适用于 TP-Link TL-7DR7299 v1。MT76 / MTK 的引导器及分区布局需分别核对，不保证直接互刷。sysupgrade.itb 用于匹配布局的 OpenWrt 升级；recovery.itb 为恢复镜像，不是原厂首次刷入包；不发布引导器。闭源版不集成 Mesh / usteer；HNAT / WARP 相关功能使用前需验证兼容性。本版把 CPU 最高频率从 1.8 GHz 超到 2 GHz（950 mV），开机即生效：MT7988 超频没有厂商支持，该电压未经实机验证，117 °C 之前温控不限频；首次启动请接串口并留意温度，不稳定时刷回上一版 7dr7299-mtk 固件即可（引导器未改动）。"
 image_check = "fit-pair"
 display_name = "TP-Link TL-7DR7299 v1 · MTK"
 hostname = "7DR7299-MTK"
@@ -120,6 +120,8 @@ patches = [
   "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-9998-context.patch",
   "Scripts/Patches/mt-wifi7-ac-num.patch",
   "Scripts/Patches/padavan-7dr7299-dnsmasq-2.93.patch",
+  # CPU 调频表加 2 GHz 档（950 mV）；该 target 默认 performance governor，开机即生效。
+  "Scripts/Patches/padavan-7dr7299-cpu-2ghz-opp.patch",
 ]
 
 [profiles.7dr7299-mtk.kernel_config]

@@ -1,0 +1,39 @@
+Add a 2 GHz operating point to the TL-7DR7299 CPU frequency table.
+
+The MT7988A stock table stops at 1.8 GHz (900 mV). This adds a fifth
+operating point, 2 GHz at 950 mV, by extending the table from the board DTS
+instead of changing mt7988a.dtsi, which every other MT7988 board of this
+source shares.
+
+The kernel selects the highest available frequency on its own: this target
+defaults to the performance governor. The frequency takes effect on first
+boot, without any runtime setting.
+
+Limits that were checked in the source and matter for this board:
+- The driver raises the core voltage before it changes the PLL, so the new
+  point is never reached at the voltage of a lower point.
+- proc_max_volt is 1,120,000 uV (999-cpufreq-02) and the RT5190A buck3 that
+  feeds the cores allows 600,000 to 1,400,000 uV.
+- The efuse voltage correction (999-cpufreq-01/02) rewrites only the
+  1,800,000,000 Hz point. The 2 GHz point runs at exactly the voltage written
+  here.
+- The thermal zone throttles the CPUs only from its 117 C trip. Below that
+  the new point is not limited.
+
+Overclocking the MT7988 has no vendor support and 950 mV is a starting
+value, not a measured one. If the board fails to boot this image, flash the
+previous 7dr7299-mtk release; the bootloader is not touched.
+
+--- a/target/linux/mediatek/dts/mt7988a-tplink-tl-7dr7299-v1.dts
++++ b/target/linux/mediatek/dts/mt7988a-tplink-tl-7dr7299-v1.dts
+@@ -501,3 +501,10 @@
+ &watchdog {
+ 	status = "okay";
+ };
++
++&cluster0_opp {
++	opp04 {
++		opp-hz = /bits/ 64 <2000000000>;
++		opp-microvolt = <950000>;
++	};
++};
