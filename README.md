@@ -33,6 +33,8 @@
 
 全部机型启用 UPnP 和 KMS。全部机型的 dnsmasq 为 2.93。
 
+全部机型内置性能测试工具 `coremark`（`/bin/coremark`）与 `iperf3`；除 x86-64 外的机型另带 `kmod-mtd-rw`，它只把 `mtd-rw.ko` 放进固件，不会自动加载，手动 `insmod mtd-rw i_want_a_brick=1` 才会把所有 MTD 分区改为可写（含校准、引导器等只读分区），刷前须清楚后果。
+
 全部机型内置固件更新组件 `fwupdate` / `luci-app-fwupdate`（LuCI「系统 → 固件更新」页与概览提醒）：默认检查 GitHub Releases 中 `johnnywongxy/7299` 的最新版本，按机型匹配镜像、校验 SHA-256 后调用 sysupgrade 安装；可在页面里关闭自动检查、配置下载加速镜像或代理，或用「机型匹配关键词」覆盖自动识别的机型。
 
 ## 默认
