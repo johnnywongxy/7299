@@ -19,7 +19,7 @@ define Package/fwupdate/description
   Checks the GitHub releases of the firmware once a day and installs a newer
   image with sysupgrade. Images are matched to this build's profile and
   recognised by the revision at the end of their name, for example
-  immortalwrt-mediatek-filogic-tenda_be12-pro-squashfs-sysupgrade-tenda_be12-pro-26.12.26-06.29.29-r51857389731-1.bin.
+  openwrt-qualcommax-ipq807x-xiaomi_ax3600-squashfs-sysupgrade-xiaomi-ax3600-26.12.29-11.12.23-r52425294125-1.bin.
 endef
 
 define Package/fwupdate/conffiles

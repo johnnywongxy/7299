@@ -6,7 +6,7 @@
 //
 // Releases are scanned for an image that matches this boot's profile and whose
 // name ends in the build revision, for example
-// immortalwrt-mediatek-filogic-tenda_be12-pro-squashfs-sysupgrade-tenda-be12-pro-26.12.26-06.29.29-r51857389731-1.bin.
+// openwrt-qualcommax-ipq807x-xiaomi_ax3600-squashfs-sysupgrade-xiaomi-ax3600-26.12.29-11.12.23-r52425294125-1.bin.
 // The number after the "r" is the GitHub Actions run id and the number after
 // the dash is its attempt, so a larger pair is a newer firmware; the tag and
 // the title of the release are free text.

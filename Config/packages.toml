@@ -55,10 +55,8 @@ branch = "master"
 profiles = [
   "7dr7299-mt76",
   "7dr7299-mtk",
-  "s20p-mt76",
   "jdcloud-re-cs-06",
   "x86-64",
-  "s20p-mtk",
   "youhua-pt1500-h01",
   "zte-g7615",
   "zte-f7005tv3",
