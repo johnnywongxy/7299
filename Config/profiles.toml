@@ -205,6 +205,9 @@ features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms",
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 # kmod-nnp 启动时先加载 nnp-firmware 的微码再建网口，镜像里缺了它网口不会出现。
 protect = ["nnp-firmware"]
+# 上游 master 的 ZTE 默认项列了 kmod-ipsec4 / kmod-ipsec6 / luci-proto-xfrm，却没列它们硬依赖的
+# kmod-ipsec 与 xfrm，defconfig 选不上这三项；本项目不用 IPsec / XFRM，按 x86-64 cpufreq 的先例忽略。
+baseline_ignore = ["kmod-ipsec4", "kmod-ipsec6", "luci-proto-xfrm"]
 
 # ZTE ZXHN F7005TV3（中国电信无 Wi-Fi 10G 光猫）
 [profiles.zte-f7005tv3]
@@ -220,6 +223,8 @@ features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms",
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 # 同上：缺少 nnp-firmware 时 kmod-nnp 不会创建网口。
 protect = ["nnp-firmware"]
+# 同上，见 zte-g7615。
+baseline_ignore = ["kmod-ipsec4", "kmod-ipsec6", "luci-proto-xfrm"]
 wireless = false
 
 # 小米 Redmi AX6000 闭源版（512MB SPI-NAND）
