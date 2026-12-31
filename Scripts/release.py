@@ -68,35 +68,44 @@ def context():
     return repository, repo, run
 
 
-def latest_jobs(repository, run):
-    # A partial rerun keeps successful producer jobs from an older attempt.
-    # Read job history rather than treating the run's latest attempt as theirs.
+def job_key(job):
+    """Matrix display names may include the kernel compression variant."""
+    match = re.fullmatch(r'([a-z0-9-]+)(?: / [a-z0-9-]+)? / (compile|publish)(?: / \2)?', job['name'])
+    if not match:
+        match = re.match(r'^build \(([^,]+),.*? / (compile|publish)(?: / \2)?$', job['name'])
+    return (match[1], match[2]) if match else None
+
+
+def all_jobs(repository, run):
+    """Every job record of the run, including those of earlier attempts."""
     base = 'repos/' + repository + '/actions/runs/' + str(run['id'])
-    pages = gh_json(base + '/jobs?filter=all&per_page=100', True)
+    return [job for page in gh_json(base + '/jobs?filter=all&per_page=100', True) for job in page['jobs']]
+
+
+def latest_jobs(repository, run):
+    # A partial rerun lists the jobs it reuses from an older attempt again under the
+    # new attempt number, with their original start time. Keep the newest execution
+    # of each job, as the attempt that first ran that execution.
+    executions = {}
+    for job in all_jobs(repository, run):
+        key = job_key(job)
+        if key:
+            executions.setdefault(key, {}).setdefault(job.get('started_at') or '', []).append(job)
     latest = {}
-    for page in pages:
-        for job in page['jobs']:
-            # Matrix display names may include the kernel compression variant.
-            match = re.fullmatch(
-                r'([a-z0-9-]+)(?: / [a-z0-9-]+)? / (compile|publish)(?: / \2)?',
-                job['name'])
-            if not match:
-                match = re.match(r'^build \(([^,]+),.*? / (compile|publish)(?: / \2)?$', job['name'])
-            if not match:
-                continue
-            key = (match[1], match[2])
-            order = (int(job['run_attempt']), int(job['id']))
-            previous = latest.get(key)
-            if previous is None or order > (int(previous['run_attempt']), int(previous['id'])):
-                latest[key] = job
+    for key, runs in executions.items():
+        newest = runs[max(runs)]
+        latest[key] = min(newest, key=lambda item: (int(item['run_attempt']), int(item['id'])))
     return latest
 
 
 def verify_build(repository, run, profile, attempt):
     if not re.fullmatch(r'[1-9][0-9]*', attempt):
         raise ValueError('Invalid source build attempt')
-    job = latest_jobs(repository, run).get((profile, 'compile'))
-    if not job or job['conclusion'] != 'success' or str(job['run_attempt']) != attempt:
+    # The matrix names the attempt that built the artifact. Look for that attempt's own
+    # record: a rerun of this job alone re-lists the reused compilation under a newer number.
+    compiled = [job for job in all_jobs(repository, run)
+                if job_key(job) == (profile, 'compile') and str(job['run_attempt']) == attempt]
+    if not compiled or any(job['conclusion'] != 'success' for job in compiled):
         raise ValueError('No matching successful compilation; refusing stale or failed build')
 
 
