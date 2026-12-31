@@ -3,13 +3,14 @@ leaves little room in the 12 MiB kernel slot once the requested proxy, BTF and
 LuCI packages are included, while the initramfs remains gzip-compressed for
 RAM boot.
 
+
 --- a/target/linux/zte/image/pon-onus.mk
 +++ b/target/linux/zte/image/pon-onus.mk
-@@ -115,6 +115,7 @@ define Device/zte_g7615
+@@ -120,6 +120,7 @@
    DEVICE_VENDOR := ZTE
    DEVICE_MODEL := ZXHN G7615
    DEVICE_DTS := zx279132-zte-g7615
 +  KERNEL = kernel-bin | lzma | fit-64bit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb
    DEVICE_PACKAGES += \
+ 	kmod-zte-zx279132-fpga \
  	kmod-mt7915e \
- 	kmod-mt7916-firmware \

@@ -84,9 +84,9 @@
 +#          `zwrt-full` (12 MiB `kernel` + 229 MiB shared `linux,ubi`) boards
 +#          like G7615 V1.
  
- ZTE_ONU_COMMON_PACKAGES := \
- 	kmod-gpio-button-hotplug \
-@@ -91,6 +94,21 @@
+ ZTE_ONU_USB_PACKAGES := \
+ 	kmod-usb-storage-uas \
+@@ -93,6 +96,21 @@
    IMAGE/sysupgrade.bin := ubinize-rootfs-tar | append-metadata
  endef
  
@@ -105,12 +105,12 @@
 +  IMAGE/sysupgrade.bin := sysupgrade-tar | append-metadata
 +endef
 +
+ ifeq ($(SUBTARGET),zx279133)
  define Device/star_sg350h
    $(Device/zte-xgpon-onu-zxboot-ubi)
-   DEVICE_VENDOR := STAR
-@@ -111,7 +129,7 @@
- TARGET_DEVICES += zte_f7005mv3
+@@ -116,7 +134,7 @@
  
+ ifeq ($(SUBTARGET),zx279132)
  define Device/zte_g7615
 -  $(Device/zte-zx279132-onu-syzygy)
 +  $(Device/zte-zx279132-onu-syzygy-full)

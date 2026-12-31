@@ -41,6 +41,7 @@
 - 界面：MaoFan（备选 bootstrap）· 简体中文
 - 时区：Asia/Shanghai · 漫游：usteer（启用了 `roaming` 特性组的机型）
 - ZTE G7615 / F7005TV3 内置 nftables 全锥形 NAT（`kmod-nft-fullcone`）：默认 `fullcone=1`、`fullcone6=0`，与上游默认的 `flow_offloading_hw=1` 同开；如遇 LAN 侧访问异常，可先关闭硬件流量卸载或全锥排查（参考 [ZWRT issue #170](https://github.com/fxfall/ZWRT/issues/170)）。
+- ZTE G7615 / F7005TV3 的有线转发与 NAT 由 ZWRT 的 NPU 驱动（`kmod-nnp`）接管，驱动启动时加载 `nnp-firmware` 的预编译微码（`/lib/firmware/nnp/<芯片>/nnp.bin`）。微码由 ZWRT 项目独立开发，按 `LicenseRef-ZWRT-NNP-Firmware` 随 ZWRT / ImmortalWrt 社区固件作非商业再分发；许可原文随镜像保留在 `/lib/firmware/nnp/LICENSE.nnp-firmware`。不要删除该目录：驱动加载不到微码时不会创建网口。
 
 ## 使用
 
@@ -83,8 +84,9 @@ python3 Scripts/build.py plan --profile x86-64 --force
 
 - 构建以上游板级默认配置为基线，只叠加机型差异；未授权的包移除或替换会直接失败。
 - MT76 / MTK 两版不保证互刷；H01 与 H10 不可混刷。
-- G7615 仅适用于 v1（ZX279132）；本项目通过 `Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch`（LZMA/FIT 内核）与 `Scripts/Patches/zwrt-zte-g7615-zwrt-full-layout.patch` 将上游 next 的 Syzygy `prod-single-104` 双 UBI 改为 `zwrt-full` 布局：13 MiB 只读保护区 + 12 MiB 64-bit FIT 内核（0x00d00000）+ 229 MiB 共享 UBI（0x01a00000，`ubi0:rootfs` SquashFS 与 `ubi0:rootfs_data` UBIFS overlay）+ 1 MiB `bbt_reserved`。该共享 UBI 布局的系统内 sysupgrade 走标准 kernel+ubi 路径，不包含原厂 U-Boot 2016.01 的拒绝检查（只在 `prod-single-104` 双 UBI 路径）。持久化刷入前必须先安装现代 Syzygy U-Boot（M6.16-OPEN 或更新）并在其分区预设中切换 `zwrt-full`，再从 Syzygy Web 恢复页 `/flash-combo` 刷入 `sysupgrade.bin`；不要在旧 `prod-single-104` 固件系统内直接 sysupgrade 切换布局，也不要在原厂 U-Boot 下刷写。`parameter tags`、`wlan`、`usercfg` 等原厂校准与配置分区切勿擦写（CU / CT 光校准位置不同）；上游仍标记为测试中，不要把 sysupgrade 当作原厂首次刷入包。
-- ZTE ZXHN F7005TV3 仅适用于中国电信版 F7005TV3（DTS `zx279133-zte-f7005tv3`）：原厂前 23 MiB 分区（含 4 MiB `parameter tags`）与尾部 1 MiB `bbt_reserved` 只读，本镜像写入 16 MiB 裸 FIT 内核（0x01700000）和 216 MiB UBI（0x02700000）；与 F7005MV3 等机型分区偏移不同，不能跨机型套用。首次刷入需拆机接 3.3V TTL，经 U-Boot TFTP 引导 initramfs.itb，备份只读分区后在内存版执行 `sysupgrade -n`，刷完后在 U-Boot 中修改 `mtdparts` / `bootcmd` 并 `saveenv`，详见上游 [F7005TV3 TTL 刷机指南](https://github.com/fxfall/ZWRT/blob/next/docs/flashing/ttl-flash-f7005tv3.md)。
+- G7615 仅适用于 v1（ZX279132）；本项目通过 `Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch`（LZMA/FIT 内核）与 `Scripts/Patches/zwrt-zte-g7615-zwrt-full-layout.patch` 将上游 master 的 Syzygy `prod-single-104` 双 UBI 改为 `zwrt-full` 布局：13 MiB 只读保护区 + 12 MiB 64-bit FIT 内核（0x00d00000）+ 229 MiB 共享 UBI（0x01a00000，`ubi0:rootfs` SquashFS 与 `ubi0:rootfs_data` UBIFS overlay）+ 1 MiB `bbt_reserved`。该共享 UBI 布局的系统内 sysupgrade 走标准 kernel+ubi 路径，不包含原厂 U-Boot 2016.01 的拒绝检查（只在 `prod-single-104` 双 UBI 路径）。持久化刷入前必须先安装现代 Syzygy U-Boot（M6.16-OPEN 或更新）并在其分区预设中切换 `zwrt-full`，再从 Syzygy Web 恢复页 `/flash-combo` 刷入 `sysupgrade.bin`；不要在旧 `prod-single-104` 固件系统内直接 sysupgrade 切换布局，也不要在原厂 U-Boot 下刷写。`parameter tags`、`wlan`、`usercfg` 等原厂校准与配置分区切勿擦写（CU / CT 光校准位置不同）；上游仍标记为测试中，不要把 sysupgrade 当作原厂首次刷入包。
+- G7615 升级到上游 master 后，Wi-Fi 硬件卸载（WED）与 FTTR 口的行为与之前的版本不同，本镜像均未做实机验证。**WED**：上游对 ZTE 目标把 `mt7915e` 加载参数设为 `wed_enable=Y`，由 `kmod-zte-nnp-wed` 接管，该模块自身没有开关。ZX279132 的 WED 是 master 上的新实现，上游 README 写明完整实机回归仍在安排中；如出现客户端无法关联、经 Wi-Fi 登录超时或延迟异常，把 `mt7915e` 的 `wed_enable` 设为 `0` 后重启排查（替代旧版 `zte_woe_en=0` 的办法）。**FTTR 口**：master 的 G7615 设备树带 FTTR 主设备节点，启动脚本默认把 `fttr0` 加入 `br-lan`，在网桥里会多出这个口；不需要时把 `zte_fttr` 的 `global.auto_bridge` 设为 `0`。
+- ZTE ZXHN F7005TV3 仅适用于中国电信版 F7005TV3（DTS `zx279133-zte-f7005tv3`）：原厂前 23 MiB 分区（含 4 MiB `parameter tags`）与尾部 1 MiB `bbt_reserved` 只读，本镜像写入 16 MiB 裸 FIT 内核（0x01700000）和 216 MiB UBI（0x02700000）；与 F7005MV3 等机型分区偏移不同，不能跨机型套用。首次刷入需拆机接 3.3V TTL，经 U-Boot TFTP 引导 initramfs.itb，备份只读分区后在内存版执行 `sysupgrade -n`，刷完后在 U-Boot 中修改 `mtdparts` / `bootcmd` 并 `saveenv`，详见上游 [F7005TV3 TTL 刷机指南](https://github.com/fxfall/ZWRT/blob/master/docs/flashing/ttl-flash-f7005tv3.md)。
 - 赵云使用 LZMA / FIT 内核，保留上游 7 MiB 内核区与 eMMC 布局，刷前确认引导器兼容。
 - Xiaomi Redmi AX6000 · MTK 仅适用于改装 512MB SPI-NAND 并使用 512M 版 BL2 / U-Boot（U-Boot 布局）的机器：分区沿用 [lgs2007m/Redmi-AX6000-SPI-NAND-512MB](https://github.com/lgs2007m/Redmi-AX6000-SPI-NAND-512MB) 的方案（ubi 490MB，SPI-NAND 52MHz），原厂 128MB 或原厂布局的机器不要刷。
 - Tianyi TYFZA1 的 rootfs 约 81 MiB，原厂布局（上限约 33 MiB）和 v0.9.3-beta 及更早的上游固件（32.09 MiB）都放不下，不要把它当作原厂首次刷入包：先用 [TYFZA1 U-Boot 1.8](https://github.com/LeoooChen/U-Boot-TYFZA1) 恢复网页（按机型选 conf-1 或 conf-0）刷入 [PonWRT-TYFZA1](https://github.com/LeoooChen/PonWRT-TYFZA1) v0.9.4-beta 或更新的官方固件，首次启动完成存储迁移后再用 sysupgrade 升级到本项目的镜像。无线默认 2.4G `Merlin` / 5G `Merlin_5G`（密码沿用上游 `88888888`，国家 US），与 crysister 源码的 TYFZA1 镜像布局不同，不能互刷。
@@ -98,6 +100,6 @@ python3 Scripts/build.py plan --profile x86-64 --force
 [padavan]: https://github.com/padavanonly/immortalwrt-mt798x-6.6/tree/mt798x-mt799x-6.6-mtwifi
 [padavan-2410]: https://github.com/padavanonly/immortalwrt-mt798x-6.6/tree/openwrt-24.10-6.6
 [rtl]: https://github.com/crysister/rtl9617c-immortalwrt/tree/master
-[zwrt]: https://github.com/fxfall/ZWRT/tree/next
+[zwrt]: https://github.com/fxfall/ZWRT/tree/master
 [tyfza1]: https://github.com/LeoooChen/PonWRT-TYFZA1/tree/main
 [ppe-nss]: https://github.com/JuliusBairaktaris/openwrt-ppe-nss/tree/ppe-nss
