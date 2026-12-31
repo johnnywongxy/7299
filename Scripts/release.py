@@ -7,7 +7,9 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 import tempfile
+import time
 
 if __package__:
     from .builder.baseline import manifest_contains, manifest_names, parse_manifest
@@ -18,12 +20,37 @@ else:
 
 BEIJING_TIME = timezone(timedelta(hours=8))
 
+# GitHub's API sometimes answers a healthy request with a 5xx, and the publish jobs of
+# one run all talk to it in parallel. Retry those failures instead of failing the job.
+GH_ATTEMPTS = 6
+TRANSIENT_FAILURE = re.compile(
+    r'HTTP (?:5\d\d|429)|rate limit|timeout|timed out|connection (?:reset|refused)|'
+    r'dial tcp|unexpected EOF|TLS handshake', re.IGNORECASE)
+
+
+def run_gh(args):
+    """Run a gh subcommand, retrying transient API failures; return its stdout."""
+    for attempt in range(1, GH_ATTEMPTS + 1):
+        result = subprocess.run(['gh', *args], text=True, capture_output=True)
+        if result.returncode == 0:
+            return result.stdout
+        message = ' '.join((result.stderr or result.stdout).split())
+        print('gh ' + ' '.join(args[:3]) + ' failed (attempt %d/%d): %s'
+              % (attempt, GH_ATTEMPTS, message), flush=True)
+        if attempt == GH_ATTEMPTS or not TRANSIENT_FAILURE.search(message):
+            raise subprocess.CalledProcessError(result.returncode, ['gh', *args], result.stdout, result.stderr)
+        time.sleep(60 if 'rate limit' in message.lower() else min(5 * attempt, 30))
+
 
 def gh_json(endpoint, paginated=False):
-    args = ['gh', 'api', endpoint]
+    args = ['api', endpoint]
     if paginated:
         args += ['--paginate', '--slurp']
-    return json.loads(subprocess.check_output(args, text=True))
+    return json.loads(run_gh(args))
+
+
+def all_releases(repository):
+    return [r for page in gh_json('repos/' + repository + '/releases?per_page=100', True) for r in page]
 
 
 def context():
@@ -157,7 +184,7 @@ def github_slug(url):
 
 def release_asset_text(repository, asset):
     endpoint = 'repos/' + repository + '/releases/assets/' + str(asset['id'])
-    return subprocess.check_output(['gh', 'api', '-H', 'Accept: application/octet-stream', endpoint], text=True)
+    return run_gh(['api', '-H', 'Accept: application/octet-stream', endpoint])
 
 
 def manifest_versions(text):
@@ -309,8 +336,7 @@ def compare_release(repository, profile, policy, assets, current_tag=None, relea
     if missing:
         raise ValueError('Protected packages missing before release: ' + ', '.join(sorted(missing)))
     if releases is None:
-        pages = gh_json('repos/' + repository + '/releases?per_page=100', True)
-        releases = [r for page in pages for r in page]
+        releases = all_releases(repository)
     previous = max((r for r in releases if not r['draft'] and not r['prerelease']
                     and r['tag_name'] != current_tag
                     and re.fullmatch(re.escape(profile) + r'-r\d+-\d+', r['tag_name'])),
@@ -365,7 +391,7 @@ def publish(directory):
     if marker not in notes:
         raise ValueError('Release notes fingerprint does not match build metadata')
     tag = profile + '-r' + str(run['id']) + '-' + attempt
-    releases = [r for page in gh_json('repos/' + repository + '/releases?per_page=100', True) for r in page]
+    releases = all_releases(repository)
     existing = next((r for r in releases if r.get('tag_name') == tag), None)
     if existing is not None:
         if marker not in (existing.get('body') or ''):
@@ -376,9 +402,6 @@ def publish(directory):
                 raise ValueError('Published release is incomplete; refusing replacement')
             print('Already published: ' + existing['html_url'])
             return
-        # Resume only this run's unfinished draft; never replace a published release.
-        subprocess.run(['gh', 'release', 'upload', tag, *map(str, assets), '--clobber',
-                        '--repo', repository], check=True)
     else:
         notes += compare_release(repository, profile, profiles[profile], assets, current_tag=tag, releases=releases)
         notes += '\n<details>\n<summary>构建追溯</summary>\n\n'
@@ -390,15 +413,26 @@ def publish(directory):
             notes_file.write_text(notes)
             # A historical CI SHA can require workflows:write after main changes.
             # Target the default branch; record the true build SHA separately above.
-            subprocess.run(['gh', 'release', 'create', tag, *map(str, assets), '--draft',
-                            '--target', repo['default_branch'], '--title',
-                            release_title(profile, profiles[profile], info['built_at']),
-                            '--notes-file', str(notes_file), '--repo', repository], check=True)
-    subprocess.run(['gh', 'release', 'edit', tag, '--draft=false', '--repo', repository], check=True)
+            try:
+                run_gh(['release', 'create', tag, *map(str, assets), '--draft',
+                        '--target', repo['default_branch'], '--title',
+                        release_title(profile, profiles[profile], info['built_at']),
+                        '--notes-file', str(notes_file), '--repo', repository])
+            except subprocess.CalledProcessError:
+                # A create whose asset upload failed half-way leaves its draft behind: resume it.
+                existing = next((r for r in all_releases(repository) if r.get('tag_name') == tag), None)
+                if existing is None:
+                    raise
+    if existing is not None:
+        # Resume only this run's unfinished draft; never replace a published release.
+        run_gh(['release', 'upload', tag, *map(str, assets), '--clobber', '--repo', repository])
+    run_gh(['release', 'edit', tag, '--draft=false', '--repo', repository])
     print('Published: https://github.com/' + repository + '/releases/tag/' + tag)
 
 
 if __name__ == '__main__':
+    # Keep the script's own lines in order with the gh output they explain.
+    sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest='command', required=True)
     commands.add_parser('plan')
