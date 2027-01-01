@@ -10,7 +10,7 @@ wifi_ssid = "Merlin"
 wifi_ssid_5g = "Merlin_5G"
 
 # 无线密码
-wifi_password = "1234567"
+wifi_password = "12345678"
 
 # 无线加密
 wifi_encryption = "psk2"
