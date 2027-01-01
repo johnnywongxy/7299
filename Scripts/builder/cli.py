@@ -63,6 +63,8 @@ def check(args):
             raise ValueError('Missing plugin selector: ' + name)
         if unknown or package['mode'] not in ('whole', 'nested', 'overlay', 'local'):
             raise ValueError('Invalid plugin configuration: ' + name)
+        if not isinstance(package.get('keep_symlinks', False), bool):
+            raise ValueError('Invalid plugin configuration: ' + name)
         if package['mode'] in ('overlay', 'local') and not package.get('directories'):
             raise ValueError('Plugin needs directories: ' + name)
         if package['mode'] == 'overlay' and not package.get('packages'):

@@ -134,7 +134,11 @@ def install_recipes(tree, clone, package, entries):
         target = parent / recipe
         if target.exists():
             shutil.rmtree(target)
-        shutil.copytree(origin, target, ignore=shutil.ignore_patterns('.git', '.github'))
+        # A recipe may link to a path that exists only on the device, such as an
+        # app registration pointing into its own rootfs. There is nothing to copy
+        # from such a link, so a recipe that carries one keeps its links as links.
+        shutil.copytree(origin, target, ignore=shutil.ignore_patterns('.git', '.github'),
+                        symlinks=package.get('keep_symlinks', False))
         if link:
             link.unlink()
 
