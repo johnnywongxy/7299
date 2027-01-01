@@ -78,7 +78,7 @@ baseline_ignore = [
   "trusted-firmware-a-mt7988-tplink-tl-7dr7299-comb",
   "u-boot-mt7988_tplink_tl-7dr7299-v1",
 ]
-features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 [profiles.7dr7299-mt76.kernel_config]
@@ -108,7 +108,7 @@ protect = [
   "kmod-connac_if", "kmod-mt7992", "kmod-mt799a",
   "luci-app-turboacc-mtk",
 ]
-features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 patches = [
   "Scripts/Patches/padavan-7dr7299-fix-ext-hnat-context.patch",
@@ -133,7 +133,7 @@ display_name = "Xiaomi BE6500"
 hostname = "XIAOMI-BE6500"
 source = "viking"
 config = "Config/devices/XIAOMI-BE6500.config"
-features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms", "fwupdate"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms", "ddnsto", "fwupdate"]
 
 # 京东云无线宝赵云
 [profiles.jdcloud-re-cs-06]
@@ -145,7 +145,7 @@ display_name = "JDCloud RE-CS-06"
 hostname = "JDCLOUD-RE-CS-06"
 source = "viking"
 config = "Config/devices/JDCLOUD-RE-CS-06.config"
-features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "roaming", "bbr", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 patches = ["Scripts/Patches/jdcloud-re-cs-06-emmc-mac-nvmem.patch"]
 
@@ -157,7 +157,7 @@ source = "viking"
 config = "Config/devices/X86.config"
 # 上游 x86 target 误声明了仅支持 ARM 的 cpufreq 默认项。
 baseline_ignore = ["cpufreq"]
-features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 
 [profiles.x86-64.kernel_config]
@@ -176,7 +176,7 @@ hostname = "YOUHUA-PT1500-H01"
 source = "rtl9617c"
 config = "Config/devices/YOUHUA-PT1500-H01.config"
 # 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
-features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 rust_targets = ["aarch64-unknown-linux-musl"]
 # 设备默认提供底层包；管理页是本项目明确要求的补充，不假设 feed 全部默认启用。
@@ -201,7 +201,7 @@ compression_patches = { lzma = "Scripts/Patches/zwrt-zte-g7615-lzma-kernel.patch
 patches = ["Scripts/Patches/zwrt-zte-g7615-zwrt-full-layout.patch"]
 # 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
 # Linux 7.3 + mac80211 backport 下 batman-adv 尚不兼容；该机型不启用 roaming。
-features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 # kmod-nnp 启动时先加载 nnp-firmware 的微码再建网口，镜像里缺了它网口不会出现。
 protect = ["nnp-firmware"]
@@ -219,7 +219,7 @@ source = "zwrt"
 config = "Config/devices/ZTE-F7005TV3.config"
 # 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
 # 该机型无 Wi-Fi、无 USB；Linux 7.3 下不启用 roaming。
-features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "autocore", "maofan", "ccache", "bbr", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 # 同上：缺少 nnp-firmware 时 kmod-nnp 不会创建网口。
 protect = ["nnp-firmware"]
@@ -255,7 +255,7 @@ protect = [
   "kmod-mediatek_hnat", "kmod-warp", "kmod-mt_wifi", "kmod-conninfra",
   "luci-app-turboacc-mtk",
 ]
-features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 # 分区改为 512MB SPI-NAND 布局；源码 dnsmasq 停在 2.90，换成 2.93 配方。
 patches = [
@@ -284,7 +284,7 @@ config = "Config/devices/TIANYI-TYFZA1.config"
 # 以上游固件自己的配置为基线；PON、无线、硬件转发和按需安装的内核模块都由它选好。
 upstream_config = "target/linux/rtl9617c/tyfza1-port/tyfza1.config"
 # 代理栈：PassWall（sing-box）· honk · EasyTier · AdGuard Home
-features = ["zh-cn", "ccache", "bbr", "maofan", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "ccache", "bbr", "maofan", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 # ImmortalWrt 的 LuCI 与 Go 配方按 feed 目录结构引用 luci.mk / golang-package.mk；本项目把插件装在 package/ 下，改为按 TOPDIR 引用。
 patches = [
   "Scripts/Patches/ponwrt-tyfza1-vlmcsd-luci-include.patch",
@@ -329,7 +329,7 @@ protect = [
   "kmod-mediatek_hnat", "kmod-warp", "kmod-mt_wifi", "kmod-conninfra",
   "luci-app-turboacc-mtk",
 ]
-features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate"]
+features = ["zh-cn", "autocore-arm", "maofan", "ccache", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate"]
 replace = ["luci-app-passwall", "luci-i18n-passwall-zh-cn"]
 # 上游 107m 布局的设备树上报板名 ruijie,rg-x60-pro，镜像的归档目录和 supported_devices 却取自带 -107m 后缀的设备定义名，设备会拒绝自己构建的镜像；补丁让镜像按板名命名，板名与锐捷官方社区固件一致。
 # 两种布局的板名相同，OpenWrt 官方固件等原厂布局的固件因此也会接受本镜像；发布说明要求用户刷前核对 ubi 分区的大小。
@@ -368,7 +368,7 @@ hostname = "XIAOMI-AX3600"
 source = "ppe-nss"
 config = "Config/devices/XIAOMI-AX3600.config"
 # 路由、NAT、PPPoE、VLAN、桥接在 PPE；Wi-Fi 数据面在 NSS 核。roaming 的 batman-adv 与 usteer 不接入 NSS 数据面，不随本特性组启用。
-features = ["zh-cn", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate", "ppe-nss", "bbr"]
+features = ["zh-cn", "maofan", "ccache", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate", "ppe-nss", "bbr"]
 # 这棵树及其 feed 里没有 PassWall 的运行依赖和 KMS，从 ImmortalWrt 取（见 packages.toml）。
 # ImmortalWrt 的 LuCI 与 Go 配方按 feed 目录结构引用 luci.mk / golang-package.mk；本项目把插件装在 package/ 下，改为按 TOPDIR 引用。
 patches = [
@@ -401,7 +401,7 @@ display_name = "JDCloud RE-CS-02"
 hostname = "JDCLOUD-RE-CS-02"
 source = "ppe-nss"
 config = "Config/devices/JDCLOUD-RE-CS-02.config"
-features = ["zh-cn", "maofan", "ccache", "ui", "upnp", "kms", "proxy", "bpf", "tunnel", "fwupdate", "ppe-nss", "bbr"]
+features = ["zh-cn", "maofan", "ccache", "ui", "upnp", "kms", "ddnsto", "proxy", "bpf", "tunnel", "fwupdate", "ppe-nss", "bbr"]
 patches = [
   "Scripts/Patches/ponwrt-tyfza1-vlmcsd-luci-include.patch",
   "Scripts/Patches/ponwrt-tyfza1-geoview-golang-include.patch",

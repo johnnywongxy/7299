@@ -14,6 +14,9 @@ absent = ["xray-core"]
 [features.proxy]
 present = ["honk", "luci-app-honk"]
 
+[features.ddnsto]
+present = ["ddnsto", "luci-app-ddnsto", "luci-i18n-ddnsto-zh-cn"]
+
 [features.roaming]
 present = ["usteer", "luci-app-usteer"]
 
